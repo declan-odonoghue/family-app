@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 from datetime import date
 from functools import cache
 from importlib import resources
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -56,8 +58,36 @@ async def check_csrf(request: Request) -> None:
         raise HTTPException(status_code=400, detail="Form expired. Reload the page and try again.")
 
 
+THEMES = ("auto", "dark", "light")  # also the order the header button cycles through
+THEME_COOKIE = "family_app_theme"
+
+
+def theme_of(request: Request) -> str:
+    """Per-device theme choice from its cookie; "auto" follows the device setting."""
+    value = request.cookies.get(THEME_COOKIE, "auto")
+    return value if value in THEMES else "auto"
+
+
+def back_to_referer(request: Request) -> str:
+    """Relative URL of the page a form was posted from, for redirecting back.
+
+    All routes are top level, so the last path segment (plus query) is enough and
+    stays correct behind a reverse proxy sub-path. Anything else goes home.
+    """
+    referer = request.headers.get("referer", "")
+    parsed = urlsplit(referer)
+    if not referer or parsed.netloc != request.url.netloc:
+        return "./"
+    last = parsed.path.rsplit("/", 1)[-1]
+    if not re.fullmatch(r"[a-z0-9-]*", last):
+        return "./"
+    query = f"?{parsed.query}" if parsed.query and re.fullmatch(r"[\w=&-]*", parsed.query) else ""
+    return (last or "./") + query
+
+
 def render(request: Request, name: str, status_code: int = 200, **context: object) -> Response:
     context.setdefault("user", None)
+    context.setdefault("theme", theme_of(request))
     context.setdefault("flash", request.session.pop("flash", None))
     return templates.TemplateResponse(
         request, name, {"csrf": csrf_token(request), **context}, status_code=status_code

@@ -13,10 +13,10 @@
   </div>
 
   <nav class="filters" aria-label="Whose tasks">
-    <a href="./" {% if owner == "all" %}aria-current="true"{% endif %}>Everyone</a>
-    <a href="./?owner=me" {% if owner == "me" %}aria-current="true"{% endif %}>Mine</a>
+    <a href="month" {% if owner == "all" %}aria-current="true"{% endif %}>Everyone</a>
+    <a href="month?owner=me" {% if owner == "me" %}aria-current="true"{% endif %}>Mine</a>
     {% if partner %}
-    <a href="./?owner=partner" {% if owner == "partner" %}aria-current="true"{% endif %}>{{ partner.username }}</a>
+    <a href="month?owner=partner" {% if owner == "partner" %}aria-current="true"{% endif %}>{{ partner.username }}</a>
     {% endif %}
   </nav>
 

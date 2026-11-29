@@ -18,6 +18,19 @@ for good. Until setup is done, a new token is made on every restart.
 Passwords are stored only as scrypt hashes in the app's database. They are never
 put in the app options.
 
+## Home page
+
+After logging in you land on the home page: one tile per part of the app, each
+with a short summary (what is due this month, how many items are on the shopping
+list). The **Family app** name in the top-left always brings you back here.
+
+## Light and dark mode
+
+The button at the top right switches between **Auto** (follow the device),
+**Dark** and **Light**. The choice is remembered on each device separately, so
+you can, for example, keep the Home Assistant view dark while your phone
+follows its own setting.
+
 ## Tasks
 
 **Tasks** holds everything you want to keep track of. Each task has a schedule:
@@ -29,7 +42,7 @@ put in the app options.
 | Every few days, weeks or months | Clean bathrooms every month | That long after it was last done (or skipped). Tick "Keep a fixed rhythm" to stay on the calendar instead |
 | Just once | Fix the gate | Once, with an optional due date |
 
-**This month** shows everything due this month, plus anything overdue. For each
+**To-do** (the monthly view) shows everything due this month, plus anything overdue. For each
 item you can set the owner (either of you, or one person), press **Start**
 (in progress), **Done** or **Skip** (not needed this time), and **Undo** a done or
 skipped one. Picking up an "either of us" item makes you its owner.

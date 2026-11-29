@@ -2,6 +2,11 @@
 
 ## 0.3.0
 
+- Home page with a tile per part of the app (To-do, Shopping list, and "coming
+  soon" tiles for Meal planner and Recipes), each with a short summary such as
+  "3 to do this month · 1 overdue". The monthly to-do view moved to its own page.
+- Light / dark mode switch in the header (Auto → Dark → Light). Auto follows the
+  device; the choice is remembered per device.
 - Shopping list: one shared list grouped by category in supermarket order. Quick
   add with suggestions from earlier items, optional amount or note, no
   duplicates. Tick items into the basket while shopping; "Clear basket" removes

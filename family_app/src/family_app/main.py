@@ -20,9 +20,9 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, db, shopping_routes, task_routes
+from . import auth, db, home_routes, shopping_routes, task_routes
 from .settings import Settings, load_settings
-from .web import check_csrf, redirect, render
+from .web import THEME_COOKIE, THEMES, back_to_referer, check_csrf, redirect, render, theme_of
 
 log = logging.getLogger("family_app")
 
@@ -114,6 +114,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request.session.clear()
         return redirect("login")
 
+    @app.post("/theme", dependencies=[Depends(check_csrf)])
+    async def theme(request: Request) -> Response:
+        """Switch this device to the next theme (auto -> dark -> light -> auto)."""
+        current = theme_of(request)
+        nxt = THEMES[(THEMES.index(current) + 1) % len(THEMES)]
+        response = redirect(back_to_referer(request))
+        response.set_cookie(
+            THEME_COOKIE,
+            nxt,
+            max_age=10 * 365 * 24 * 3600,
+            httponly=True,
+            samesite="lax",
+            secure=settings.secure_cookies,
+        )
+        return response
+
     @app.get("/setup", response_class=HTMLResponse)
     async def setup_form(request: Request) -> Response:
         if auth.user_count(conn) > 0:
@@ -147,6 +163,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log.info("Setup complete: %d accounts created", auth.MAX_USERS)
         return redirect("login")
 
+    home_routes.register(app, conn, current_user)
     task_routes.register(app, conn, current_user)
     shopping_routes.register(app, conn, current_user)
     return app

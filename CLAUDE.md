@@ -40,8 +40,11 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
 - `family_app/config.yaml`: HA app definition. `version` is the single source of
   truth. `image` is `ghcr.io/declan-odonoghue/family-app` (no tag, no `{arch}`).
 - `family_app/src/family_app/`:
-  - `main.py`: app factory, auth/setup routes. `task_routes.py`: "This month",
-    task list and forms. `web.py`: render/redirect/CSRF/flash helpers.
+  - `main.py`: app factory, auth/setup routes. `home_routes.py`: home page
+    tiles (`/`). `task_routes.py`: monthly to-do view (`month`), task list and
+    forms. `web.py`: render/redirect/CSRF/flash helpers, theme cookie
+    (`data-theme` on `<html>`; CSS only switches `color-scheme`, so new styles
+    should use `color-mix`/`currentColor` rather than fixed light or dark colours).
   - `auth.py` (hashing, users, setup token), `db.py` (SQLite, migrations,
     `transaction()`), `settings.py` (options.json/env).
   - `schedule.py`: pure date logic for when tasks come due (no DB, no clock).

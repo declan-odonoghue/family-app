@@ -192,3 +192,8 @@ def suggestions(conn: sqlite3.Connection, limit: int = 300) -> list[str]:
             (limit,),
         )
     ]
+
+
+def count_to_get(conn: sqlite3.Connection) -> int:
+    """Items on the list that are not in the basket yet."""
+    return conn.execute("SELECT COUNT(*) FROM shopping_items WHERE ticked_at IS NULL").fetchone()[0]
