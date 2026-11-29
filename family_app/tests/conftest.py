@@ -19,6 +19,15 @@ def csrf_from(html: str) -> str:
     return match.group(1)
 
 
+@pytest.fixture(autouse=True)
+def fast_password_hashing(monkeypatch):
+    """scrypt is slow on purpose; tests only need it to be correct. The cost is
+    stored in each hash, so verification still exercises the real code path."""
+    from family_app import auth
+
+    monkeypatch.setattr(auth, "_N", 2**8)
+
+
 @pytest.fixture
 def app(tmp_path):
     return create_app(load_settings(tmp_path))

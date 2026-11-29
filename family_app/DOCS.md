@@ -44,6 +44,24 @@ Good to know:
 - Archiving a task stops it coming up but keeps its history. Delete (from the
   archive) removes it and its history for good.
 
+## Shopping list
+
+**Shopping** is one list you share. Type an item and press Enter; earlier items
+are suggested as you type. Open "Amount / category" to add a note such as
+"2 kg" or pick a category. Otherwise the app uses the category the item had last
+time, or "Other".
+
+- Items are grouped by category in supermarket order (Fruit & veg, Bakery, Meat &
+  fish, Dairy, Cupboard, Frozen, Drinks, Household, Other).
+- Adding something already on the list doesn't add it twice; a new note is added
+  to the existing one.
+- Tap an item to put it in the basket; tap it again to put it back. **Clear
+  basket** removes everything in the basket.
+- Use ⋯ on an item to change its note or category (remembered for next time) or
+  to remove it.
+- The page refreshes itself every few seconds while it is open, so you see each
+  other's changes.
+
 ## Options
 
 | Option | Default | What it does |

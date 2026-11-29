@@ -46,6 +46,8 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
     `transaction()`), `settings.py` (options.json/env).
   - `schedule.py`: pure date logic for when tasks come due (no DB, no clock).
     `tasks.py`: tasks and occurrences (each time a task comes due) on top of it.
+  - `shopping.py` + `shopping_routes.py`: the shared shopping list. Categories
+    are fixed keys in `shopping.CATEGORIES` (order = display order).
 - `family_app/src/family_app/static/htmx.min.js`: HTMX 2.0.11 (0BSD), vendored
   from the npm package `htmx.org` after checking its sha512 against the registry.
   To update: download the new tarball, verify it the same way, copy
@@ -79,6 +81,8 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
 - Link static files with `{{ asset('name') }}`, never a bare `static/...` URL:
   packaged files are dated 1980, so browsers cache them for years without a
   content fingerprint in the URL. There is a test for this.
+- Tests run with a low scrypt cost (autouse fixture in `tests/conftest.py`);
+  the app itself keeps the full cost.
 - Pages must work without JavaScript; HTMX attributes (`hx-boost` on a section
   with `hx-select`) only make them update in place.
 - Auth: exactly two users, created only through `/setup` with the token from the

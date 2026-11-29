@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, db, task_routes
+from . import auth, db, shopping_routes, task_routes
 from .settings import Settings, load_settings
 from .web import check_csrf, redirect, render
 
@@ -148,4 +148,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return redirect("login")
 
     task_routes.register(app, conn, current_user)
+    shopping_routes.register(app, conn, current_user)
     return app

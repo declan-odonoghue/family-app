@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Shopping list: one shared list grouped by category in supermarket order. Quick
+  add with suggestions from earlier items, optional amount or note, no
+  duplicates. Tick items into the basket while shopping; "Clear basket" removes
+  them. The app remembers each item's category for next time.
+- The list refreshes itself every few seconds, so you see each other's changes
+  (paused while you are typing or editing an item).
+
 ## 0.2.1
 
 - Fix: after an update, browsers could keep showing the old styling. Stylesheet
