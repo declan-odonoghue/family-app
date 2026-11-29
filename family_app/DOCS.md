@@ -89,8 +89,45 @@ The app listens on port **8470** (change the host port under the app's Network
 settings). It does not use Home Assistant ingress and has its own login.
 
 For remote access use Tailscale and allow only this port. All links are relative,
-so the app also works behind a reverse proxy, including under a sub-path. If you
-add HTTPS in front, turn on `secure_cookies`.
+so the app also works behind a reverse proxy, including under a sub-path. Turn on
+`secure_cookies` only if *every* way you open the app uses HTTPS; with it on,
+logging in over plain `http://` stops working.
+
+### HTTPS address on your tailnet (recommended for phones)
+
+Browsers force HTTPS for `*.ts.net` names, so `http://<name>.ts.net:8470` fails
+with "connection reset". Give the app its own HTTPS address with the Tailscale
+app's `services` option instead:
+
+1. Tailscale admin console: under **DNS**, enable HTTPS certificates; under
+   **Access controls → Definitions → Tags**, create `tag:homeassistant`; under
+   **Network → Services**, define a service `family` on `tcp:443`.
+2. Home Assistant → Tailscale app → Configuration → Edit in YAML, add (keeping
+   the existing options):
+
+   ```yaml
+   advertise_tags:
+     - tag:homeassistant
+   services:
+     - name: svc:family
+       target: http://127.0.0.1:8470
+       protocol: https
+       port: 443
+   ```
+
+   Save and restart the Tailscale app.
+3. Tailscale admin console → **Network → Services → family**: approve the Home
+   Assistant machine as host.
+
+The app is then at `https://family.<your-tailnet>.ts.net` on every device that
+is on your tailnet.
+
+### Add it to your phone's home screen
+
+Open the app's address in the phone's browser and use **Add to Home screen**
+(Chrome: ⋮ → "Add to Home screen" or "Install app"; Safari: Share → "Add to
+Home Screen"). You get a Family app icon that opens full-screen like an app. On
+iPhone the home-screen app keeps its own login, so log in once more there.
 
 ## Backups
 
