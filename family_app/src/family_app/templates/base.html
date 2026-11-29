@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Family app{% endblock %}</title>
   {# Relative URLs on purpose: they work behind a reverse proxy sub-path. #}
-  <link rel="stylesheet" href="static/app.css">
-  <script src="static/htmx.min.js" defer></script>
+  {# asset() adds a content fingerprint so browsers never keep a stale copy. #}
+  <link rel="stylesheet" href="{{ asset('app.css') }}">
+  <script src="{{ asset('htmx.min.js') }}" defer></script>
 </head>
 <body>
   <header>

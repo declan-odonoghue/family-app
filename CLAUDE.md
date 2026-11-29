@@ -76,6 +76,9 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
   writes in `db.transaction(conn)`.
 - "Today" comes from `app.state.today()` (tests replace it). Don't call
   `date.today()` in code that tests need to control.
+- Link static files with `{{ asset('name') }}`, never a bare `static/...` URL:
+  packaged files are dated 1980, so browsers cache them for years without a
+  content fingerprint in the URL. There is a test for this.
 - Pages must work without JavaScript; HTMX attributes (`hx-boost` on a section
   with `hx-select`) only make them update in place.
 - Auth: exactly two users, created only through `/setup` with the token from the
