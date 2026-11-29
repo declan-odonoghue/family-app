@@ -2,8 +2,8 @@
 
 A small private web app for two people: to-do lists, shopping lists and recipes.
 It runs as a Home Assistant app (formerly "add-on") on its own port, with its own
-login. **Status:** recurring to-do tasks with a monthly view, and a shared
-shopping list. Recipes and a weekly meal planner are next.
+login. **Status:** recurring to-do tasks with a monthly view, a shared shopping
+list, and a weekly dinner planner with a recipe catalog (names only so far).
 
 ## Install on Home Assistant
 

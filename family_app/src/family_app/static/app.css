@@ -113,3 +113,23 @@ a.tile:hover, a.tile:focus-visible { background: color-mix(in srgb, var(--tile) 
 .icon-button .icon { width: 1.2rem; height: 1.2rem; }
 header nav ~ .theme-switch { margin-left: 0; }  /* logged in: nav already pushes it right */
 @media (max-width: 30rem) { .theme-label { display: none; } }
+
+/* Meal planner: one row per day. */
+.week-nav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .5rem 0 1rem; }
+.week-nav .button { padding: .3rem .8rem; font-size: 1.1rem; }
+.week-range { font-weight: 600; }
+.days { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.day { display: grid; grid-template-columns: 8.5rem 1fr; gap: .5rem 1rem; align-items: center;
+       padding: .6rem .8rem; border: 1px solid var(--line); border-radius: .5rem; }
+.day-label { display: grid; }
+.day .meta { font-size: .85rem; opacity: .75; }
+.day.today { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.day.past { opacity: .65; }
+.day-form { display: flex; gap: .4rem; }
+.day-form input { flex: 1; min-width: 0; }
+@media (max-width: 30rem) { .day { grid-template-columns: 1fr; } }
+.copy-week { margin-top: 1rem; }
+/* ⋯ edit panels on list items (recipes). */
+.item .edit summary { cursor: pointer; list-style: none; font-size: 1.2rem; padding: 0 .3rem; }
+.item .edit[open] { flex: 1 1 100%; display: grid; gap: .5rem; }
+.item .edit .row input { flex: 1; min-width: 0; }

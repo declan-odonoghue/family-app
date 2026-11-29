@@ -6,7 +6,7 @@
 
 {# Add box. With HTMX it updates #list in place and clears itself for the next item. #}
 <form method="post" action="shopping-add" class="shop-add"
-      hx-boost="true" hx-target="#list" hx-select="#list" hx-swap="outerHTML"
+      hx-boost="true" hx-target="#list" hx-select="#list" hx-swap="outerHTML" hx-push-url="false"
       hx-on::after-request="if (event.detail.successful) { this.reset(); this.elements.item.focus(); }">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label class="sr-only" for="shop-item">Item</label>
@@ -30,7 +30,9 @@
 
 {# Refreshes every 5 s to show the other person's changes, but not while you are
    typing in it or have an item's edit panel open, and not in a background tab. #}
+{# hx-push-url="false": ticking items must not add browser history entries. #}
 <section id="list" hx-boost="true" hx-target="#list" hx-select="#list" hx-swap="outerHTML"
+         hx-push-url="false"
          hx-get="shopping"
          hx-trigger="every 5s [document.visibilityState === 'visible' && !document.querySelector('#list details[open], #list :focus')]">
   {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}

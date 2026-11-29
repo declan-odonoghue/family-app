@@ -5,14 +5,20 @@
 {% block content %}
 {# With HTMX loaded, the forms below update this section in place; without it they
    are ordinary forms that reload the page. #}
-<section id="month" hx-boost="true" hx-target="#month" hx-select="#month" hx-swap="outerHTML">
+{# hx-push-url="false": in-place updates must not add browser history entries,
+   or Back (and closing the phone app) needs one press per tap. #}
+<section id="month" hx-boost="true" hx-target="#month" hx-select="#month" hx-swap="outerHTML"
+         hx-push-url="false">
   {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
   <div class="title-row">
     <h1>{{ today.strftime("%B %Y") }}</h1>
-    <a class="button" href="task-new" hx-boost="false">Add task</a>
+    <div class="row">
+      <a class="button quiet" href="tasks" hx-boost="false">All tasks</a>
+      <a class="button" href="task-new" hx-boost="false">Add task</a>
+    </div>
   </div>
 
-  <nav class="filters" aria-label="Whose tasks">
+  <nav class="filters" aria-label="Whose tasks" hx-push-url="true">
     <a href="month" {% if owner == "all" %}aria-current="true"{% endif %}>Everyone</a>
     <a href="month?owner=me" {% if owner == "me" %}aria-current="true"{% endif %}>Mine</a>
     {% if partner %}
