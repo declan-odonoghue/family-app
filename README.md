@@ -2,7 +2,8 @@
 
 A small private web app for two people: to-do lists, shopping lists and recipes.
 It runs as a Home Assistant app (formerly "add-on") on its own port, with its own
-login. **Status: walking skeleton** (login + one page, no features yet).
+login. **Status:** recurring to-do tasks with a monthly view. Shopping lists
+and recipes are next.
 
 ## Install on Home Assistant
 

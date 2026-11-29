@@ -39,8 +39,17 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
 
 - `family_app/config.yaml`: HA app definition. `version` is the single source of
   truth. `image` is `ghcr.io/declan-odonoghue/family-app` (no tag, no `{arch}`).
-- `family_app/src/family_app/`: `main.py` (routes), `auth.py` (hashing, users,
-  setup token), `db.py` (SQLite + migrations), `settings.py` (options.json/env).
+- `family_app/src/family_app/`:
+  - `main.py`: app factory, auth/setup routes. `task_routes.py`: "This month",
+    task list and forms. `web.py`: render/redirect/CSRF/flash helpers.
+  - `auth.py` (hashing, users, setup token), `db.py` (SQLite, migrations,
+    `transaction()`), `settings.py` (options.json/env).
+  - `schedule.py`: pure date logic for when tasks come due (no DB, no clock).
+    `tasks.py`: tasks and occurrences (each time a task comes due) on top of it.
+- `family_app/src/family_app/static/htmx.min.js`: HTMX 2.0.11 (0BSD), vendored
+  from the npm package `htmx.org` after checking its sha512 against the registry.
+  To update: download the new tarball, verify it the same way, copy
+  `package/dist/htmx.min.js`, and note the version here.
 - `family_app/src/family_app/migrations/NNNN_name.sql`: applied in order, tracked
   with `PRAGMA user_version`. Never edit a shipped migration; add a new one.
 - `.github/workflows/ci.yaml`: lint, test, gitleaks, version check, per-arch
@@ -59,7 +68,16 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
 - If a push or API call is rejected for permissions, stop and report the exact
   error. Don't work around it.
 - URLs and redirects are relative (no leading `/`) so the app works behind a
-  reverse proxy sub-path. There is a test for this.
+  reverse proxy sub-path. There is a test for this. Keep every route at the top
+  level (`task-edit?id=3`, not `tasks/3/edit`) so relative links resolve the same
+  everywhere.
+- Route handlers are `async def`: they run one at a time on the event loop, so
+  the single SQLite connection is never used from two threads. Wrap multi-step
+  writes in `db.transaction(conn)`.
+- "Today" comes from `app.state.today()` (tests replace it). Don't call
+  `date.today()` in code that tests need to control.
+- Pages must work without JavaScript; HTMX attributes (`hx-boost` on a section
+  with `hx-select`) only make them update in place.
 - Auth: exactly two users, created only through `/setup` with the token from the
   log. No default credentials, no passwords in options.
 - Stay light: single uvicorn worker, stdlib where reasonable, no new native

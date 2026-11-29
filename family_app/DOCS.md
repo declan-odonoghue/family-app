@@ -18,6 +18,32 @@ for good. Until setup is done, a new token is made on every restart.
 Passwords are stored only as scrypt hashes in the app's database. They are never
 put in the app options.
 
+## Tasks
+
+**Tasks** holds everything you want to keep track of. Each task has a schedule:
+
+| Schedule | Example | When it comes up |
+|---|---|---|
+| In set months | Fertilise lawn in Mar, May, Sep | Once in each chosen month, any day that month |
+| On set dates every year | Service boiler on 15 Oct | Every year on that date |
+| Every few days, weeks or months | Clean bathrooms every month | That long after it was last done (or skipped). Tick "Keep a fixed rhythm" to stay on the calendar instead |
+| Just once | Fix the gate | Once, with an optional due date |
+
+**This month** shows everything due this month, plus anything overdue. For each
+item you can set the owner (either of you, or one person), press **Start**
+(in progress), **Done** or **Skip** (not needed this time), and **Undo** a done or
+skipped one. Picking up an "either of us" item makes you its owner.
+
+Good to know:
+
+- Each task has at most one open item. Items for a month appear on the 1st.
+- If a month or date task is still open when its next one comes round, the old one
+  is closed as missed. "Every …" tasks never get missed: they stay overdue until
+  done or skipped.
+- Changing a task's schedule only changes the future. History is kept.
+- Archiving a task stops it coming up but keeps its history. Delete (from the
+  archive) removes it and its history for good.
+
 ## Options
 
 | Option | Default | What it does |

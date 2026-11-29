@@ -6,28 +6,27 @@ behind a reverse proxy that serves it under a sub-path.
 
 from __future__ import annotations
 
-import hmac
 import logging
 import os
 import secrets
 from contextlib import asynccontextmanager
+from datetime import date
 from importlib import resources
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi import Depends, FastAPI, Form, Request
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, db
+from . import auth, db, task_routes
 from .settings import Settings, load_settings
+from .web import check_csrf, redirect, render
 
 log = logging.getLogger("family_app")
 
 _PKG = resources.files("family_app")
-templates = Jinja2Templates(directory=str(_PKG / "templates"))
 
 
 def _load_or_create_secret_key(path: Path) -> str:
@@ -38,34 +37,6 @@ def _load_or_create_secret_key(path: Path) -> str:
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(key)
     return key
-
-
-def _csrf_token(request: Request) -> str:
-    token = request.session.get("csrf")
-    if not token:
-        token = secrets.token_urlsafe(24)
-        request.session["csrf"] = token
-    return token
-
-
-async def check_csrf(request: Request) -> None:
-    form = await request.form()
-    sent = str(form.get("csrf", ""))
-    expected = request.session.get("csrf", "")
-    if not expected or not hmac.compare_digest(sent.encode(), expected.encode()):
-        raise HTTPException(status_code=400, detail="Form expired. Reload the page and try again.")
-
-
-def _render(request: Request, name: str, status_code: int = 200, **context: object) -> Response:
-    context.setdefault("user", None)
-    return templates.TemplateResponse(
-        request, name, {"csrf": _csrf_token(request), **context}, status_code=status_code
-    )
-
-
-def _redirect(to: str) -> RedirectResponse:
-    # 303 so a POST is followed by a GET. `to` is always relative.
-    return RedirectResponse(to, status_code=303)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -96,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.setup_token = setup_token
+    app.state.today = date.today  # replaced in tests
     app.add_middleware(
         SessionMiddleware,
         secret_key=_load_or_create_secret_key(settings.secret_key_path),
@@ -111,25 +83,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return auth.get_user(conn, user_id) if isinstance(user_id, int) else None
 
     @app.get("/healthz", response_class=PlainTextResponse)
-    def healthz() -> str:
+    async def healthz() -> str:
         conn.execute("SELECT 1")
         return "ok"
 
-    @app.get("/", response_class=HTMLResponse)
-    def home(request: Request) -> Response:
-        user = current_user(request)
-        if user is None:
-            return _redirect("setup" if auth.user_count(conn) == 0 else "login")
-        return _render(request, "home.html", user=user)
-
     @app.get("/login", response_class=HTMLResponse)
-    def login_form(request: Request) -> Response:
+    async def login_form(request: Request) -> Response:
         if auth.user_count(conn) == 0:
-            return _redirect("setup")
-        return _render(request, "login.html")
+            return redirect("setup")
+        return render(request, "login.html")
 
     @app.post("/login", dependencies=[Depends(check_csrf)])
-    def login(
+    async def login(
         request: Request,
         username: Annotated[str, Form()],
         password: Annotated[str, Form()],
@@ -137,26 +102,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         user = auth.authenticate(conn, username, password)
         if user is None:
             log.info("Failed login attempt")
-            return _render(
+            return render(
                 request, "login.html", status_code=401, error="Wrong username or password."
             )
         request.session.clear()
         request.session["user_id"] = user.id
-        return _redirect("./")
+        return redirect("./")
 
     @app.post("/logout", dependencies=[Depends(check_csrf)])
-    def logout(request: Request) -> Response:
+    async def logout(request: Request) -> Response:
         request.session.clear()
-        return _redirect("login")
+        return redirect("login")
 
     @app.get("/setup", response_class=HTMLResponse)
-    def setup_form(request: Request) -> Response:
+    async def setup_form(request: Request) -> Response:
         if auth.user_count(conn) > 0:
-            return _redirect("login")
-        return _render(request, "setup.html")
+            return redirect("login")
+        return render(request, "setup.html")
 
     @app.post("/setup", dependencies=[Depends(check_csrf)])
-    def setup(
+    async def setup(
         request: Request,
         token: Annotated[str, Form()],
         username_1: Annotated[str, Form()],
@@ -165,10 +130,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         password_2: Annotated[str, Form()],
     ) -> Response:
         if auth.user_count(conn) > 0:
-            return _redirect("login")
+            return redirect("login")
         if not setup_token.check(token):
             log.info("Setup attempt with a wrong token")
-            return _render(
+            return render(
                 request,
                 "setup.html",
                 status_code=403,
@@ -177,9 +142,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             auth.create_initial_users(conn, [(username_1, password_1), (username_2, password_2)])
         except auth.SetupError as exc:
-            return _render(request, "setup.html", status_code=400, error=str(exc))
+            return render(request, "setup.html", status_code=400, error=str(exc))
         setup_token.revoke()
         log.info("Setup complete: %d accounts created", auth.MAX_USERS)
-        return _redirect("login")
+        return redirect("login")
 
+    task_routes.register(app, conn, current_user)
     return app

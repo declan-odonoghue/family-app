@@ -62,7 +62,7 @@ def test_setup_then_login_then_logout(app, set_up_client):
     r = do_login(c, *ALICE)
     assert r.status_code == 303 and r.headers["location"] == "./"
     home = c.get("/")
-    assert home.status_code == 200 and "Hello, alice_example" in home.text
+    assert home.status_code == 200 and 'class="who">alice_example' in home.text
 
     r = c.post("logout", data={"csrf": csrf_from(home.text)}, follow_redirects=False)
     assert r.status_code == 303
