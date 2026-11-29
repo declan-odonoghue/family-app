@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import secrets
 from datetime import date
+from functools import cache
 from importlib import resources
 
 from fastapi import HTTPException, Request
@@ -23,6 +25,19 @@ def _day(value: str | date | None) -> str:
 
 
 templates.env.filters["day"] = _day
+
+
+@cache
+def asset(name: str) -> str:
+    """Relative URL for a static file with a content fingerprint, e.g.
+    "static/app.css?v=3f2a9c01de". Files inside the installed package all carry
+    a 1980 timestamp, so browsers would otherwise keep an old copy for years;
+    a new fingerprint makes them fetch the new file."""
+    data = (resources.files("family_app") / "static" / name).read_bytes()
+    return f"static/{name}?v={hashlib.sha256(data).hexdigest()[:10]}"
+
+
+templates.env.globals["asset"] = asset
 
 
 def csrf_token(request: Request) -> str:

@@ -128,3 +128,18 @@ def test_migrations_are_idempotent(tmp_path):
     v = db.migrate(conn)
     assert v >= 1
     assert db.migrate(conn) == v
+
+
+def test_static_links_carry_a_content_fingerprint(client):
+    import hashlib
+    import re
+    from importlib import resources
+
+    page = client.get("login").text
+    for name in ("app.css", "htmx.min.js"):
+        data = (resources.files("family_app") / "static" / name).read_bytes()
+        digest = hashlib.sha256(data).hexdigest()[:10]
+        assert f'"static/{name}?v={digest}"' in page
+        # The fingerprinted URL is served.
+        assert client.get(f"static/{name}?v={digest}").status_code == 200
+    assert not re.search(r'"static/[^"?]+"', page), "static link without fingerprint"

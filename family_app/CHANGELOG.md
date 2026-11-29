@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Fix: after an update, browsers could keep showing the old styling. Stylesheet
+  and script links now include a content fingerprint, so a new version is always
+  fetched.
+
 ## 0.2.0
 
 - Recurring tasks: in set months (e.g. lawn in Mar, May, Sep), on set dates every
