@@ -55,6 +55,12 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
   from the npm package `htmx.org` after checking its sha512 against the registry.
   To update: download the new tarball, verify it the same way, copy
   `package/dist/htmx.min.js`, and note the version here.
+- `family_app/src/family_app/static/manifest.webmanifest` + `icon*.png`,
+  `apple-touch-icon.png`, `icon.svg`: home-screen app. The icons are drawn by
+  `scripts/make_icons.py` (dev-only, needs Pillow:
+  `python -m uv run --no-project --with pillow python scripts/make_icons.py`).
+  The manifest refers to icons by plain file name, so rename the files if the
+  design changes.
 - `family_app/src/family_app/migrations/NNNN_name.sql`: applied in order, tracked
   with `PRAGMA user_version`. Never edit a shipped migration; add a new one.
 - `.github/workflows/ci.yaml`: lint, test, gitleaks, version check, per-arch

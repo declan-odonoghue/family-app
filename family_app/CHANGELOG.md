@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- Home-screen app: a web app manifest and app icons (a house with a heart), so
+  "Add to Home screen" on a phone gives a proper Family app icon that opens
+  full-screen. The browser tab shows the icon too.
+- Docs: how to give the app an HTTPS address on your tailnet (Tailscale
+  Services) and add it to a phone's home screen.
+
 ## 0.3.0
 
 - Home page with a tile per part of the app (To-do, Shopping list, and "coming
