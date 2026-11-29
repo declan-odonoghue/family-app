@@ -18,6 +18,19 @@ for good. Until setup is done, a new token is made on every restart.
 Passwords are stored only as scrypt hashes in the app's database. They are never
 put in the app options.
 
+## Home page
+
+After logging in you land on the home page: one tile per part of the app, each
+with a short summary (what is due this month, how many items are on the shopping
+list). The **Family app** name in the top-left always brings you back here.
+
+## Light and dark mode
+
+The button at the top right switches between **Auto** (follow the device),
+**Dark** and **Light**. The choice is remembered on each device separately, so
+you can, for example, keep the Home Assistant view dark while your phone
+follows its own setting.
+
 ## Tasks
 
 **Tasks** holds everything you want to keep track of. Each task has a schedule:
@@ -29,7 +42,7 @@ put in the app options.
 | Every few days, weeks or months | Clean bathrooms every month | That long after it was last done (or skipped). Tick "Keep a fixed rhythm" to stay on the calendar instead |
 | Just once | Fix the gate | Once, with an optional due date |
 
-**This month** shows everything due this month, plus anything overdue. For each
+**To-do** (the monthly view) shows everything due this month, plus anything overdue. For each
 item you can set the owner (either of you, or one person), press **Start**
 (in progress), **Done** or **Skip** (not needed this time), and **Undo** a done or
 skipped one. Picking up an "either of us" item makes you its owner.
@@ -43,6 +56,24 @@ Good to know:
 - Changing a task's schedule only changes the future. History is kept.
 - Archiving a task stops it coming up but keeps its history. Delete (from the
   archive) removes it and its history for good.
+
+## Shopping list
+
+**Shopping** is one list you share. Type an item and press Enter; earlier items
+are suggested as you type. Open "Amount / category" to add a note such as
+"2 kg" or pick a category. Otherwise the app uses the category the item had last
+time, or "Other".
+
+- Items are grouped by category in supermarket order (Fruit & veg, Bakery, Meat &
+  fish, Dairy, Cupboard, Frozen, Drinks, Household, Other).
+- Adding something already on the list doesn't add it twice; a new note is added
+  to the existing one.
+- Tap an item to put it in the basket; tap it again to put it back. **Clear
+  basket** removes everything in the basket.
+- Use ⋯ on an item to change its note or category (remembered for next time) or
+  to remove it.
+- The page refreshes itself every few seconds while it is open, so you see each
+  other's changes.
 
 ## Options
 

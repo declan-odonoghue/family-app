@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Shopping · Family app{% endblock %}
+{% block messages %}{% endblock %}
+{% block content %}
+<h1>Shopping</h1>
+
+{# Add box. With HTMX it updates #list in place and clears itself for the next item. #}
+<form method="post" action="shopping-add" class="shop-add"
+      hx-boost="true" hx-target="#list" hx-select="#list" hx-swap="outerHTML"
+      hx-on::after-request="if (event.detail.successful) { this.reset(); this.elements.item.focus(); }">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="sr-only" for="shop-item">Item</label>
+  <input id="shop-item" name="item" list="shop-suggestions" placeholder="Add an item…"
+         maxlength="80" autocomplete="off" required autofocus>
+  <details class="more">
+    <summary>Amount / category</summary>
+    <label>Amount or note <input name="note" maxlength="80" placeholder="e.g. 2 kg"></label>
+    <label>Category
+      <select name="category">
+        <option value="">Automatic</option>
+        {% for key, label in categories.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+  </details>
+  <button type="submit">Add</button>
+</form>
+<datalist id="shop-suggestions">
+  {% for s in suggestions %}<option value="{{ s }}">{% endfor %}
+</datalist>
+
+{# Refreshes every 5 s to show the other person's changes, but not while you are
+   typing in it or have an item's edit panel open, and not in a background tab. #}
+<section id="list" hx-boost="true" hx-target="#list" hx-select="#list" hx-swap="outerHTML"
+         hx-get="shopping"
+         hx-trigger="every 5s [document.visibilityState === 'visible' && !document.querySelector('#list details[open], #list :focus')]">
+  {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
+
+  {% if not groups and not basket %}
+  <p class="empty">The list is empty.</p>
+  {% endif %}
+
+  {% for group in groups %}
+  <h2>{{ group.label }}</h2>
+  <ul class="shop-items">
+    {% for item in group.items %}
+    <li class="shop-item">
+      <form method="post" action="shopping-item" class="tick">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ item.id }}">
+        <button name="action" value="tick" class="tick-button" aria-label="Got {{ item.name }}">
+          <span class="box" aria-hidden="true"></span>
+          <span class="name">{{ item.name }}</span>
+          {% if item.note %}<span class="note">{{ item.note }}</span>{% endif %}
+        </button>
+      </form>
+      <details class="edit">
+        <summary aria-label="Edit {{ item.name }}">⋯</summary>
+        <form method="post" action="shopping-item" class="stack">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="id" value="{{ item.id }}">
+          <label>Amount or note <input name="note" value="{{ item.note }}" maxlength="80"></label>
+          <label>Category
+            <select name="category">
+              {% for key, label in categories.items() %}
+              <option value="{{ key }}" {% if key == item.category %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <div class="row">
+            <button name="action" value="save">Save</button>
+            <button name="action" value="remove" class="quiet">Remove</button>
+          </div>
+          {% if item.added_by_name %}<span class="hint">Added by {{ item.added_by_name }}</span>{% endif %}
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+
+  {% if basket %}
+  <div class="title-row basket-head">
+    <h2>In the basket <span class="count">{{ basket|length }}</span></h2>
+    <form method="post" action="shopping-clear">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="quiet">Clear basket</button>
+    </form>
+  </div>
+  <ul class="shop-items basket">
+    {% for item in basket %}
+    <li class="shop-item">
+      <form method="post" action="shopping-item" class="tick">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ item.id }}">
+        <button name="action" value="untick" class="tick-button" aria-label="Put {{ item.name }} back on the list">
+          <span class="box checked" aria-hidden="true">✓</span>
+          <span class="name">{{ item.name }}</span>
+          {% if item.note %}<span class="note">{{ item.note }}</span>{% endif %}
+        </button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

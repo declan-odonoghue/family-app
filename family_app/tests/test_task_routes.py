@@ -29,8 +29,8 @@ def item_ids(html: str) -> list[str]:
     )
 
 
-def act(c, occurrence_id, action, back="./", **extra):
-    page = c.get("/")
+def act(c, occurrence_id, action, back="month", **extra):
+    page = c.get("month")
     return c.post(
         "item",
         data={
@@ -45,13 +45,13 @@ def act(c, occurrence_id, action, back="./", **extra):
 
 
 def test_pages_need_login(app, set_up_client):
-    for path in ("/", "tasks", "task-new", "task-edit?id=1"):
+    for path in ("/", "month", "tasks", "task-new", "task-edit?id=1"):
         r = set_up_client.get(path, follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "login", path
 
 
 def test_empty_month_invites_first_task(c):
-    page = c.get("/")
+    page = c.get("month")
     assert "March 2026" in page.text and "No tasks yet" in page.text
 
 
@@ -61,7 +61,7 @@ def test_add_month_task_shows_this_month(c):
     tasks_page = c.get("tasks").text
     assert "Fertilise lawn" in tasks_page and "In Mar, May, Sep" in tasks_page
     assert "Added “Fertilise lawn”." in tasks_page  # flash message
-    month = c.get("/").text
+    month = c.get("month").text
     assert "Fertilise lawn" in month and "Any time in March" in month and "Garden" in month
 
 
@@ -69,51 +69,51 @@ def test_done_moves_item_to_done_and_undo(c):
     add_task(
         c, title="Clean bathrooms", kind="interval", every="1", unit="month", start="2026-03-05"
     )
-    month = c.get("/").text
+    month = c.get("month").text
     assert "Overdue" in month
     (occ,) = item_ids(month)
-    assert act(c, occ, "done").headers["location"] == "./"
-    month = c.get("/").text
+    assert act(c, occ, "done").headers["location"] == "month"
+    month = c.get("month").text
     assert "Done this month" in month and "by alice_example" in month and "Overdue" not in month
     act(c, occ, "reopen")
-    assert "Done this month" not in c.get("/").text
+    assert "Done this month" not in c.get("month").text
 
 
 def test_start_and_change_owner(c):
     add_task(c, title="Service boiler", kind="dates", dates="12 Mar")
-    (occ,) = item_ids(c.get("/").text)
+    (occ,) = item_ids(c.get("month").text)
     act(c, occ, "start")
-    month = c.get("/").text
+    month = c.get("month").text
     assert "In progress" in month
     assert re.search(r'<option value="1" selected>alice_example', month)
     act(c, occ, "owner", owner="2")
-    assert re.search(r'<option value="2" selected>bob_example', c.get("/").text)
+    assert re.search(r'<option value="2" selected>bob_example', c.get("month").text)
 
 
 def test_owner_filter(c):
     add_task(c, title="Alice job", kind="once", owner="1")
     add_task(c, title="Bob job", kind="once", owner="2")
-    mine = c.get("/?owner=me").text
+    mine = c.get("month?owner=me").text
     assert "<strong>Alice job</strong>" in mine and "<strong>Bob job</strong>" not in mine
-    theirs = c.get("/?owner=partner").text
+    theirs = c.get("month?owner=partner").text
     assert "<strong>Bob job</strong>" in theirs and "<strong>Alice job</strong>" not in theirs
 
 
 def test_invalid_action_shows_message(c):
     add_task(c, title="Fix gate", kind="once")
-    (occ,) = item_ids(c.get("/").text)
+    (occ,) = item_ids(c.get("month").text)
     act(c, occ, "done")
     act(c, occ, "done")
-    assert "not possible any more" in c.get("/").text
+    assert "not possible any more" in c.get("month").text
 
 
 def test_back_is_restricted_to_known_relative_targets(c):
     add_task(c, title="Fix gate", kind="once")
-    (occ,) = item_ids(c.get("/").text)
+    (occ,) = item_ids(c.get("month").text)
     r = act(c, occ, "start", back="https://evil.example/")
-    assert r.headers["location"] == "./"
-    r = act(c, occ, "done", back="./?owner=me")
-    assert r.headers["location"] == "./?owner=me"
+    assert r.headers["location"] == "month"
+    r = act(c, occ, "done", back="month?owner=me")
+    assert r.headers["location"] == "month?owner=me"
 
 
 @pytest.mark.parametrize(
@@ -167,9 +167,9 @@ def test_archive_restore_delete(c):
     csrf = csrf_from(c.get("tasks").text)
     c.post("task-archive", data={"csrf": csrf, "id": task_id})
     assert "Archived (1)" in c.get("tasks").text
-    assert "Paint fence" not in c.get("/").text
+    assert "Paint fence" not in c.get("month").text
     c.post("task-restore", data={"csrf": csrf, "id": task_id})
-    assert "Paint fence" in c.get("/").text
+    assert "Paint fence" in c.get("month").text
     c.post("task-archive", data={"csrf": csrf, "id": task_id})
     r = c.post("task-delete", data={"csrf": csrf, "id": task_id}, follow_redirects=False)
     assert r.headers["location"] == "tasks"
@@ -192,6 +192,6 @@ def test_task_post_needs_csrf(c):
 
 def test_no_absolute_links_on_task_pages(c):
     add_task(c, title="Paint fence", kind="once")
-    for path in ("/", "tasks", "task-new"):
+    for path in ("/", "month", "tasks", "task-new"):
         html = c.get(path).text
         assert not re.search(r'(href|action|src)="/', html), path

@@ -2,7 +2,7 @@
 name: Family app
 # Single source of truth for the release. Bump it in the same PR as any change
 # that affects the image; CI publishes ghcr.io/...:<version> before HA can see it.
-version: "0.2.1"
+version: "0.3.0"
 slug: family_app
 description: Private to-dos, shopping lists and recipes for two people.
 url: "https://github.com/declan-odonoghue/family-app"

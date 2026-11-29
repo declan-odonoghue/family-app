@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,7 +14,8 @@
     <a class="brand" href="./">Family app</a>
     {% if user %}
     <nav>
-      <a href="./">This month</a>
+      <a href="month">To-do</a>
+      <a href="shopping">Shopping</a>
       <a href="tasks">Tasks</a>
     </nav>
     <form method="post" action="logout" class="inline">
@@ -23,6 +24,28 @@
       <button type="submit" class="quiet">Log out</button>
     </form>
     {% endif %}
+    {# Theme switch: works on every page, logged in or not. Cycles auto -> dark -> light. #}
+    {% set next_theme = {"auto": "dark", "dark": "light", "light": "auto"}[theme] %}
+    <form method="post" action="theme" class="theme-switch">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="quiet icon-button"
+              title="Theme: {{ theme|capitalize }}. Switch to {{ next_theme }}."
+              aria-label="Theme: {{ theme }}. Switch to {{ next_theme }}.">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none"
+             stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        {%- if theme == "dark" %}
+          <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>
+        {%- elif theme == "light" %}
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>
+        {%- else %}
+          <circle cx="12" cy="12" r="8.5"/>
+          <path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>
+        {%- endif %}
+        </svg>
+        <span class="theme-label">{{ theme|capitalize }}</span>
+      </button>
+    </form>
   </header>
   <main>
     {% block messages %}

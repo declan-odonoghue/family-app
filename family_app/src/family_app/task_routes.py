@@ -21,11 +21,11 @@ from .schedule import MONTH_NAMES, UNITS, Schedule, parse_dates, parse_months
 from .web import check_csrf, flash, redirect, render
 
 OWNER_FILTERS = ("all", "me", "partner")
-_SAFE_BACK = re.compile(r"^(\./(\?owner=(all|me|partner))?|tasks)$")
+_SAFE_BACK = re.compile(r"^(month(\?owner=(all|me|partner))?|tasks)$")
 MAX_TITLE = 100
 
 
-def _back(form: FormData, default: str = "./") -> str:
+def _back(form: FormData, default: str = "month") -> str:
     back = str(form.get("back", default))
     return back if _SAFE_BACK.match(back) else default
 
@@ -53,7 +53,7 @@ def register(
 
     # ---- This month -------------------------------------------------------------
 
-    @app.get("/", response_class=HTMLResponse)
+    @app.get("/month", response_class=HTMLResponse)
     async def month(request: Request, owner: str = "all") -> Response:
         user = current_user(request)
         if user is None:
@@ -73,7 +73,7 @@ def register(
             users=all_users,
             partner=partner,
             owner=owner,
-            back="./" if owner == "all" else f"./?owner={owner}",
+            back="month" if owner == "all" else f"month?owner={owner}",
             today=now,
             open_items=open_items,
             closed_items=closed_items,

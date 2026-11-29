@@ -1,4 +1,7 @@
 :root { color-scheme: light dark; --accent: #2f6f5e; --warn: #b3261e; --line: color-mix(in srgb, currentColor 15%, transparent); }
+/* Theme chosen with the header switch; "auto" leaves it to the device. */
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
 a { color: var(--accent); }
@@ -55,3 +58,58 @@ button.danger { background: var(--warn); border-color: var(--warn); }
 .archived { margin-top: 2rem; }
 .danger-zone { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Shopping list: big tap targets for one-handed use in the shop. */
+.shop-add { display: grid; grid-template-columns: 1fr auto; gap: .5rem; align-items: start; margin: .5rem 0 1rem; }
+.shop-add #shop-item { font-size: 1.1rem; padding: .6rem; }
+.shop-add .more { grid-column: 1 / -1; grid-row: 2; font-size: .9rem; }
+.shop-add .more[open] { display: grid; gap: .5rem; }
+.shop-add .more summary { cursor: pointer; opacity: .8; }
+.shop-add button[type=submit] { grid-column: 2; grid-row: 1; padding: .6rem 1.1rem; }
+.shop-items { list-style: none; padding: 0; margin: 0 0 .5rem; display: grid; gap: .35rem; }
+.shop-item { display: flex; align-items: flex-start; gap: .25rem; border: 1px solid var(--line); border-radius: .5rem; }
+.shop-item .tick { flex: 1; }
+.tick-button { width: 100%; display: flex; align-items: center; gap: .75rem; text-align: left;
+               background: transparent; color: inherit; border: 0; padding: .7rem .8rem; min-height: 3rem; }
+.tick-button .box { flex: none; width: 1.4rem; height: 1.4rem; border: 2px solid var(--accent); border-radius: .3rem;
+                    display: grid; place-items: center; color: white; font-size: .9rem; }
+.tick-button .box.checked { background: var(--accent); }
+.tick-button .name { font-size: 1.05rem; }
+.tick-button .note { margin-left: auto; opacity: .7; font-size: .9rem; }
+.shop-item .edit { padding: .55rem .6rem; }
+.shop-item .edit summary { cursor: pointer; list-style: none; font-size: 1.2rem; padding: 0 .3rem; }
+.shop-item .edit[open] { flex: 1 1 100%; }
+.shop-item:has(.edit[open]) { flex-wrap: wrap; }
+.basket .shop-item { opacity: .6; }
+.basket .name { text-decoration: line-through; }
+.basket-head { margin-top: 1.5rem; }
+.basket-head h2 { margin: 0; }
+
+/* Home page tiles. Each tile has its own colour; icons use currentColor. */
+.greeting { margin-bottom: 0; }
+.today { margin-top: 0; opacity: .7; }
+.tiles { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .75rem;
+         grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.tile { --tile: var(--accent); display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto;
+        column-gap: .9rem; align-items: center; height: 100%; padding: 1rem 1.1rem; border-radius: .8rem;
+        text-decoration: none; color: inherit; border: 1px solid color-mix(in srgb, var(--tile) 35%, transparent);
+        background: color-mix(in srgb, var(--tile) 10%, transparent); transition: background .15s; }
+a.tile:hover, a.tile:focus-visible { background: color-mix(in srgb, var(--tile) 18%, transparent); }
+.tile-icon { grid-row: 1 / span 2; display: grid; place-items: center; width: 3.2rem; height: 3.2rem;
+             border-radius: 50%; background: var(--tile); color: white; }
+.tile .icon { width: 1.9rem; height: 1.9rem; }
+.tile-title { font-weight: 600; font-size: 1.15rem; }
+.tile-summary { font-size: .9rem; opacity: .8; }
+.tile-summary.alert { color: var(--warn); opacity: 1; font-weight: 600; }
+.tile.soon { opacity: .55; }
+.tile-todo { --tile: #2f6f5e; }
+.tile-cart { --tile: #2b6cb0; }
+.tile-meals { --tile: #c05621; }
+.tile-recipes { --tile: #9b2c6f; }
+
+/* Theme switch in the header. */
+.theme-switch { margin-left: auto; }
+.icon-button { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .6rem; }
+.icon-button .icon { width: 1.2rem; height: 1.2rem; }
+header nav ~ .theme-switch { margin-left: 0; }  /* logged in: nav already pushes it right */
+@media (max-width: 30rem) { .theme-label { display: none; } }
