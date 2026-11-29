@@ -58,10 +58,13 @@ scripts/                 version and image checks used by CI
       (never force-pushed).
 3. HA sees the new version on `#release` and offers the update.
 
-**First release only:** GHCR creates the package as private. The release job
-then stops at the anonymous-pull check. Make the `family-app` package public
-(GitHub → your profile → Packages → family-app → Package settings → Change
-visibility), then re-run the Release workflow (Actions → Release → Run workflow).
+**Package visibility:** GHCR gives the `family-app` package the same visibility
+as this public repo, so the image is public from the first release (it was for
+0.1.0). If the anonymous-pull check ever fails, the package is not public: make
+it public (GitHub → your profile → Packages → family-app → Package settings →
+Change visibility), then re-run the Release workflow (Actions → Release → Run
+workflow). The re-run does not rebuild; it verifies, tags and moves `release`.
+A re-run for a version that is already tagged does nothing.
 
 Rolling back means releasing a higher version with the old code. Tags are never
 reused.
