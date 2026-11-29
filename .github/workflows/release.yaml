@@ -9,7 +9,7 @@ name: Release
 on:
   push:
     branches: [main]
-  workflow_dispatch: # re-run after making the package public on the first release
+  workflow_dispatch: # re-run if the anonymous-pull check failed and has been fixed
 
 permissions:
   contents: read
