@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit task" if task_id else "Add task" }} · Family app{% endblock %}
+{% block content %}
+<h1>{{ "Edit task" if task_id else "Add task" }}</h1>
+<form method="post" action="{{ 'task-edit' if task_id else 'task-new' }}" class="stack task-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if task_id %}<input type="hidden" name="id" value="{{ task_id }}">{% endif %}
+
+  <label>Title <input name="title" value="{{ values.title }}" maxlength="100" required autofocus></label>
+  <label>Area <span class="hint">optional, e.g. Garden, House, Car</span>
+    <input name="area" value="{{ values.area }}" maxlength="50"></label>
+  <label>Owner
+    <select name="owner">
+      <option value="" {% if not values.owner %}selected{% endif %}>Either of us</option>
+      {% for u in users %}
+      <option value="{{ u.id }}" {% if values.owner == u.id|string %}selected{% endif %}>{{ u.username }}</option>
+      {% endfor %}
+    </select>
+  </label>
+
+  <fieldset class="kinds">
+    <legend>How often</legend>
+
+    <label class="choice"><input type="radio" name="kind" value="interval" {% if values.kind == "interval" %}checked{% endif %}> Every few days, weeks or months</label>
+    <div class="when when-interval">
+      <div class="row">
+        <label>Every <input type="number" name="every" min="1" max="365" value="{{ values.every }}"></label>
+        <label><span class="sr-only">Unit</span>
+          <select name="unit">
+            {% for u in units %}<option value="{{ u }}" {% if values.unit == u %}selected{% endif %}>{{ u }}(s)</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <label>Next due <input type="date" name="start" value="{{ values.start }}"></label>
+      <label class="choice"><input type="checkbox" name="fixed" value="1" {% if values.fixed %}checked{% endif %}>
+        Keep a fixed rhythm <span class="hint">(otherwise the next one is counted from the day it was done)</span></label>
+    </div>
+
+    <label class="choice"><input type="radio" name="kind" value="months" {% if values.kind == "months" %}checked{% endif %}> In set months</label>
+    <div class="when when-months months">
+      {% for name in month_names %}
+      <label class="choice"><input type="checkbox" name="months" value="{{ loop.index }}" {% if loop.index|string in values.months %}checked{% endif %}> {{ name }}</label>
+      {% endfor %}
+    </div>
+
+    <label class="choice"><input type="radio" name="kind" value="dates" {% if values.kind == "dates" %}checked{% endif %}> On set dates every year</label>
+    <div class="when when-dates">
+      <label>Dates <span class="hint">e.g. “1 Apr, 15 Oct” or “1/4, 15/10”</span>
+        <input name="dates" value="{{ values.dates }}"></label>
+    </div>
+
+    <label class="choice"><input type="radio" name="kind" value="once" {% if values.kind == "once" %}checked{% endif %}> Just once</label>
+    <div class="when when-once">
+      <label>Due date <span class="hint">optional</span> <input type="date" name="due" value="{{ values.due }}"></label>
+    </div>
+  </fieldset>
+
+  <label>Notes <span class="hint">optional</span>
+    <textarea name="notes" rows="3" maxlength="2000">{{ values.notes }}</textarea></label>
+
+  <div class="row">
+    <button type="submit">{{ "Save" if task_id else "Add task" }}</button>
+    <a class="button quiet" href="tasks">Cancel</a>
+  </div>
+</form>
+
+{% if task_id %}
+<form method="post" action="task-archive" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="id" value="{{ task_id }}">
+  <p>Archiving stops it coming up and hides it, but keeps its history. You can restore
+     it, or delete it for good, from the archive on the Tasks page.</p>
+  <button class="quiet">Archive task</button>
+</form>
+{% endif %}
+{% endblock %}
