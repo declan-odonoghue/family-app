@@ -1,0 +1,18 @@
+:root { color-scheme: light dark; --accent: #2f6f5e; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
+header { display: flex; align-items: center; justify-content: space-between;
+         padding: .75rem 1rem; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.brand { font-weight: 600; text-decoration: none; color: inherit; }
+main { max-width: 32rem; margin: 0 auto; padding: 1rem; }
+.stack { display: grid; gap: .75rem; }
+label { display: grid; gap: .25rem; }
+input { font: inherit; padding: .5rem; }
+fieldset { display: grid; gap: .5rem; border-radius: .5rem; }
+button { font: inherit; padding: .5rem 1rem; border: 0; border-radius: .4rem;
+         background: var(--accent); color: white; cursor: pointer; }
+.inline { display: flex; align-items: center; gap: .5rem; }
+.error { padding: .5rem .75rem; border-radius: .4rem; background: #b3261e22; }
+.cards { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.cards li { padding: .75rem 1rem; border-radius: .5rem;
+            border: 1px solid color-mix(in srgb, currentColor 15%, transparent); }

@@ -1,0 +1,10 @@
+.venv
+.data
+.pytest_cache
+.ruff_cache
+**/__pycache__
+tests
+*.md
+options.example.json
+translations
+config.yaml
