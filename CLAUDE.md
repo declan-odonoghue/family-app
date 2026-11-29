@@ -51,6 +51,9 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
     `tasks.py`: tasks and occurrences (each time a task comes due) on top of it.
   - `shopping.py` + `shopping_routes.py`: the shared shopping list. Categories
     are fixed keys in `shopping.CATEGORIES` (order = display order).
+  - `meals.py` + `meal_routes.py`: recipe catalog (`recipes`) and dinner plan
+    (`meals?week=YYYY-MM-DD`, weeks start Monday). Planning a new name creates
+    the recipe.
 - `family_app/src/family_app/static/htmx.min.js`: HTMX 2.0.11 (0BSD), vendored
   from the npm package `htmx.org` after checking its sha512 against the registry.
   To update: download the new tarball, verify it the same way, copy
@@ -93,7 +96,10 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
 - Tests run with a low scrypt cost (autouse fixture in `tests/conftest.py`);
   the app itself keeps the full cost.
 - Pages must work without JavaScript; HTMX attributes (`hx-boost` on a section
-  with `hx-select`) only make them update in place.
+  with `hx-select`) only make them update in place. Such sections need
+  `hx-push-url="false"` (set `hx-push-url="true"` back on real navigation links
+  inside them), or every tap adds a history entry and Android's Back button
+  can't close the home-screen app. There is a test for this.
 - Auth: exactly two users, created only through `/setup` with the token from the
   log. No default credentials, no passwords in options.
 - Stay light: single uvicorn worker, stdlib where reasonable, no new native

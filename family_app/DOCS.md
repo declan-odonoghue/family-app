@@ -22,7 +22,7 @@ put in the app options.
 
 After logging in you land on the home page: one tile per part of the app, each
 with a short summary (what is due this month, how many items are on the shopping
-list). The **Family app** name in the top-left always brings you back here.
+list, what's for dinner tonight). The **Family app** name in the top-left always brings you back here.
 
 ## Light and dark mode
 
@@ -74,6 +74,20 @@ time, or "Other".
   to remove it.
 - The page refreshes itself every few seconds while it is open, so you see each
   other's changes.
+
+## Meal planner and recipes
+
+**Meals** shows one week, Monday to Sunday, with one dinner per day. Type a
+dish and press Enter (or Save); dishes you have planned before are suggested as
+you type. ✕ clears a day. Use ‹ and › to move between weeks, and **Copy last
+week into the empty days** to start from last week's plan.
+
+Every dinner is a recipe from the catalog. Typing a dish that isn't there yet
+adds it automatically. **Recipes** lists all dishes with how often and when
+they were planned. Use ⋯ to rename a recipe (planned days follow the new name)
+or delete it (it is also removed from every day it was planned on).
+
+For now a recipe is just a name; ingredients and steps come later.
 
 ## Options
 

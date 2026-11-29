@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, db, home_routes, shopping_routes, task_routes
+from . import auth, db, home_routes, meal_routes, shopping_routes, task_routes
 from .settings import Settings, load_settings
 from .web import THEME_COOKIE, THEMES, back_to_referer, check_csrf, redirect, render, theme_of
 
@@ -166,4 +166,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     home_routes.register(app, conn, current_user)
     task_routes.register(app, conn, current_user)
     shopping_routes.register(app, conn, current_user)
+    meal_routes.register(app, conn, current_user)
     return app

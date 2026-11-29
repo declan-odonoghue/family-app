@@ -33,8 +33,8 @@ def test_login_lands_on_home_with_all_tiles(c):
     assert tiles(page) == {
         "To-do": "Nothing due this month",
         "Shopping list": "Nothing on the list",
-        "Meal planner": "Coming soon",
-        "Recipes": "Coming soon",
+        "Meal planner": "Nothing planned tonight · 0/7 this week",
+        "Recipes": "No recipes yet",
     }
     assert '<a class="tile tile-todo" href="month">' in page
     assert '<a class="tile tile-cart" href="shopping">' in page
@@ -62,5 +62,6 @@ def test_tiles_summarise_tasks_and_shopping(c):
 def test_brand_links_home_and_nav_has_sections(c):
     page = c.get("month").text
     assert '<a class="brand" href="./">' in page
-    for href in ("month", "shopping", "tasks"):
+    for href in ("month", "shopping", "meals", "recipes"):
         assert f'<a href="{href}">' in page
+    assert 'href="tasks"' in page  # "All tasks" button on the to-do page

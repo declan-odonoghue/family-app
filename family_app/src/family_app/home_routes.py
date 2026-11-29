@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, Response
 
-from . import auth, db, shopping, tasks
+from . import auth, db, meals, shopping, tasks
 from .web import redirect, render
 
 
@@ -51,6 +51,12 @@ def register(
             todo_summary = "Nothing due this month"
 
         to_get = shopping.count_to_get(conn)
+        tonight = meals.dinner_on(conn, today)
+        week_days = meals.week(conn, meals.week_start(today))
+        planned = sum(1 for d in week_days if d.recipe_name)
+        meal_summary = f"Tonight: {tonight}" if tonight else "Nothing planned tonight"
+        meal_summary += f" · {planned}/7 this week"
+        n_recipes = meals.count_recipes(conn)
         tiles = [
             Tile("To-do", "month", "todo", todo_summary, alert=overdue > 0),
             Tile(
@@ -59,7 +65,12 @@ def register(
                 "cart",
                 _plural(to_get, "item") + " to get" if to_get else "Nothing on the list",
             ),
-            Tile("Meal planner", None, "meals", "Coming soon"),
-            Tile("Recipes", None, "recipes", "Coming soon"),
+            Tile("Meal planner", "meals", "meals", meal_summary),
+            Tile(
+                "Recipes",
+                "recipes",
+                "recipes",
+                _plural(n_recipes, "recipe") if n_recipes else "No recipes yet",
+            ),
         ]
         return render(request, "home.html", user=user, today=today, tiles=tiles)

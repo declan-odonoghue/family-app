@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0
+
+- Meal planner: one dinner per day, Monday to Sunday, with week navigation and
+  "Copy last week into the empty days". Dinners come from the recipe catalog;
+  typing a new dish name adds it to the catalog.
+- Recipes: a catalog of dishes (name only for now) with add, rename and delete,
+  showing how often and when each was planned.
+- Home page: the Meal planner and Recipes tiles are live ("Tonight: …").
+- Menu: To-do, Shopping, Meals, Recipes. "All tasks" is now a button on the
+  To-do page.
+- Fix: on Android, Back needed one press for every tap on the shopping list or
+  to-do page before the app would close. In-place updates no longer add browser
+  history entries.
+
 ## 0.3.1
 
 - Home-screen app: a web app manifest and app icons (a house with a heart), so

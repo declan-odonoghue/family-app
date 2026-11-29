@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Meals · Family app{% endblock %}
+{% block messages %}{% endblock %}
+{% block content %}
+{# Saving a day updates #week in place without adding history entries; the
+   week navigation links are real navigation and do. #}
+<section id="week" hx-boost="true" hx-target="#week" hx-select="#week" hx-swap="outerHTML"
+         hx-push-url="false">
+  {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
+  <div class="title-row">
+    <h1>Dinners</h1>
+    <a class="button quiet" href="recipes" hx-boost="false">Recipes</a>
+  </div>
+
+  <nav class="week-nav" aria-label="Week" hx-push-url="true">
+    <a class="button quiet" href="{{ prev_week }}" aria-label="Previous week">‹</a>
+    <span class="week-range">
+      {{ monday.strftime("%d %b") }} – {{ sunday.strftime("%d %b") }}
+      <span class="count">{{ planned }}/7 planned</span>
+    </span>
+    <a class="button quiet" href="{{ next_week }}" aria-label="Next week">›</a>
+    {% if not is_this_week %}<a href="{{ this_week }}">This week</a>{% endif %}
+  </nav>
+
+  <ul class="days">
+    {% for d in days %}
+    <li class="day{% if d.day == today %} today{% endif %}{% if d.day < today %} past{% endif %}">
+      <div class="day-label">
+        <strong>{{ d.day.strftime("%A") }}</strong>
+        <span class="meta">{{ d.day.strftime("%d %b") }}{% if d.day == today %} · Today{% endif %}</span>
+      </div>
+      <form method="post" action="meal-plan" class="day-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="day" value="{{ d.day.isoformat() }}">
+        <input type="hidden" name="week" value="{{ monday.isoformat() }}">
+        <label class="sr-only" for="dinner-{{ loop.index }}">Dinner on {{ d.day.strftime("%A") }}</label>
+        <input id="dinner-{{ loop.index }}" name="name" value="{{ d.recipe_name or '' }}"
+               list="recipe-names" placeholder="What's for dinner?" maxlength="100" autocomplete="off">
+        <button name="action" value="save">Save</button>
+        {% if d.recipe_name %}
+        <button name="action" value="clear" class="quiet" aria-label="Clear {{ d.day.strftime('%A') }}">✕</button>
+        {% endif %}
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+
+  {% if planned < 7 %}
+  <form method="post" action="meal-copy" class="copy-week">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="week" value="{{ monday.isoformat() }}">
+    <button class="quiet">Copy last week into the empty days</button>
+  </form>
+  {% endif %}
+</section>
+<datalist id="recipe-names">
+  {% for n in recipe_names %}<option value="{{ n }}">{% endfor %}
+</datalist>
+{% endblock %}
