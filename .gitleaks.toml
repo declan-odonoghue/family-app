@@ -1,0 +1,6 @@
+# Secret scan config for CI (gitleaks). Uses all default rules.
+# Only add an allowlist entry for something that is provably fake.
+title = "family-app"
+
+[extend]
+useDefault = true

@@ -1,0 +1,186 @@
+name: Release
+
+# Publishes ghcr.io/<owner>/family-app:<version> when family_app/config.yaml has a
+# version that is not in GHCR yet, verifies it can be pulled anonymously for both
+# architectures, and only then tags the commit and moves the `release` branch,
+# which is what Home Assistant tracks (repo URL ...#release).
+# Existing tags are never overwritten and the release branch is never force-pushed.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # re-run after making the package public on the first release
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Decide what to do
+    if: github.ref == 'refs/heads/main' # manual runs from other branches do nothing
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      architectures: ${{ steps.info.outputs.architectures }}
+      image_name: ${{ steps.info.outputs.image_name }}
+      registry_prefix: ${{ steps.info.outputs.registry_prefix }}
+      name: ${{ steps.info.outputs.name }}
+      description: ${{ steps.info.outputs.description }}
+      build: ${{ steps.decide.outputs.build }}
+      release: ${{ steps.decide.outputs.release }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read app info
+        id: info
+        run: |
+          cfg=family_app/config.yaml
+          version=$(python3 scripts/check_version.py show)
+          image=$(yq -r '.image' "$cfg")
+          {
+            echo "version=$version"
+            echo "image=$image"
+            echo "image_name=${image##*/}"
+            echo "registry_prefix=${image%/*}"
+            echo "architectures=$(yq -o=json -I=0 '.arch' "$cfg")"
+            echo "name=$(yq -r '.name' "$cfg")"
+            echo "description=$(yq -r '.description' "$cfg")"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Decide
+        id: decide
+        env:
+          VERSION: ${{ steps.info.outputs.version }}
+          IMAGE: ${{ steps.info.outputs.image }}
+        run: |
+          image_status=$(bash scripts/image_status.sh "$IMAGE" "$VERSION")
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            tag_status=exists
+          else
+            tag_status=missing
+          fi
+          echo "image $IMAGE:$VERSION: $image_status, git tag v$VERSION: $tag_status"
+
+          if [[ "$tag_status" == exists ]]; then
+            if [[ "$(git rev-list -n1 "v$VERSION")" != "$GITHUB_SHA" ]]; then
+              echo "Version $VERSION was already released from another commit. Nothing to do."
+              echo "(Bump the version in family_app/config.yaml to release these changes.)"
+            fi
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Never release a version lower than the newest released one.
+          latest=$(git tag -l 'v*' | sed 's/^v//' | sort -V | tail -n1)
+          if [[ -n "$latest" && "$(printf '%s\n%s\n' "$latest" "$VERSION" | sort -V | tail -n1)" != "$VERSION" ]]; then
+            echo "::error::Version $VERSION is lower than the latest release $latest."
+            exit 1
+          fi
+
+          # image exists but no tag = an earlier run published and then stopped
+          # (e.g. package not public yet): don't rebuild, just verify and release.
+          echo "build=$([[ "$image_status" == missing ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+      - name: Prepare build matrix
+        id: matrix
+        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.09.0
+        with:
+          architectures: ${{ steps.info.outputs.architectures }}
+          image-name: ${{ steps.info.outputs.image_name }}
+          registry-prefix: ${{ steps.info.outputs.registry_prefix }}
+
+  build:
+    name: Build ${{ matrix.arch }} image
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write # cosign keyless signing
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: home-assistant/builder/actions/build-image@2026.09.0
+        with:
+          arch: ${{ matrix.arch }}
+          context: ./family_app
+          image: ${{ matrix.image }}
+          image-tags: |
+            ${{ needs.prepare.outputs.version }}
+            latest
+          labels: |
+            io.hass.type=app
+            io.hass.name=${{ needs.prepare.outputs.name }}
+            io.hass.description=${{ needs.prepare.outputs.description }}
+          version: ${{ needs.prepare.outputs.version }}
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          push: true
+          skip-existing: ${{ needs.prepare.outputs.version }} # never overwrite a tag
+
+  manifest:
+    name: Publish multi-arch manifest
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      packages: write
+    steps:
+      - uses: home-assistant/builder/actions/publish-multi-arch-manifest@2026.09.0
+        with:
+          architectures: ${{ needs.prepare.outputs.architectures }}
+          image-name: ${{ needs.prepare.outputs.image_name }}
+          registry-prefix: ${{ needs.prepare.outputs.registry_prefix }}
+          image-tags: |
+            ${{ needs.prepare.outputs.version }}
+            latest
+          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          skip-existing: ${{ needs.prepare.outputs.version }} # never overwrite a tag
+
+  release:
+    name: Verify image, tag, move release branch
+    needs: [prepare, manifest]
+    # Runs after a fresh build, or alone when the image already exists but was
+    # never released. Never runs if anything before it failed.
+    if: ${{ !failure() && !cancelled() && needs.prepare.outputs.release == 'true' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # the only job that can push: tag + release branch
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      IMAGE: ${{ needs.prepare.outputs.registry_prefix }}/${{ needs.prepare.outputs.image_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Image is public and has both architectures
+        run: bash scripts/verify_public_image.sh "$IMAGE" "$VERSION"
+      - name: Tag and move the release branch (no force)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "Release $VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/v$VERSION"
+          # A plain push only succeeds as a fast-forward (or creates the branch).
+          git push origin "$GITHUB_SHA:refs/heads/release"
+          echo "Released $VERSION: $IMAGE:$VERSION, branch release -> $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

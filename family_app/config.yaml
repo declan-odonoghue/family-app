@@ -1,0 +1,31 @@
+# https://contributors.home-assistant.io/apps/reference/configuration/
+name: Family app
+# Single source of truth for the release. Bump it in the same PR as any change
+# that affects the image; CI publishes ghcr.io/...:<version> before HA can see it.
+version: "0.1.0"
+slug: family_app
+description: Private to-dos, shopping lists and recipes for two people.
+url: "https://github.com/declan-odonoghue/family-app"
+arch:
+  - aarch64
+  - amd64
+image: "ghcr.io/declan-odonoghue/family-app"
+init: false
+startup: application
+boot: auto
+# Own port, not HA ingress. Reach it on the LAN or over Tailscale.
+ports:
+  8470/tcp: 8470
+webui: "http://[HOST]:[PORT:8470]/"
+watchdog: "http://[HOST]:[PORT:8470]/healthz"
+# /data (database + session key) is always mounted and is included in HA backups.
+# Cold backup stops the app for a moment so SQLite is never copied mid-write.
+backup: cold
+# Options never hold secrets: accounts are created on the first-run setup page.
+options:
+  log_level: info
+  secure_cookies: false
+schema:
+  log_level: list(debug|info|warning|error)
+  secure_cookies: bool
+  root_path: "str?"
