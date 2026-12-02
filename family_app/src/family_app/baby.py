@@ -280,6 +280,33 @@ def _positive(value: str, unit: str, limit: int) -> int | None:
     return n
 
 
+def _event_values(
+    kind: str, minute: int, milk: str, ml: str, food: str, grams: str, diaper: str
+) -> dict[str, object]:
+    """Checked column values for one entry. Only the fields for `kind` are kept;
+    the rest are stored as NULL."""
+    if kind not in KINDS:
+        raise BabyError("Pick what happened.")
+    if minute < 0 or minute >= 24 * 60 or minute % STEP:
+        raise BabyError("Pick a time.")
+    values: dict[str, object] = {"kind": kind, "minute": minute}
+    values |= dict.fromkeys(("milk", "ml", "food", "grams", "diaper"))
+    if kind == "milk":
+        values["milk"] = milk if milk in MILK else next(iter(MILK))
+        values["ml"] = _positive(ml, "ml", MAX_ML)
+    elif kind == "food":
+        name = " ".join(food.split())
+        if not name:
+            raise BabyError("Type what the baby ate.")
+        if len(name) > MAX_FOOD:
+            raise BabyError(f"Keep the food under {MAX_FOOD} characters.")
+        values["food"] = name[0].upper() + name[1:]
+        values["grams"] = _positive(grams, "grams", MAX_GRAMS)
+    elif kind == "diaper":
+        values["diaper"] = diaper if diaper in DIAPERS else next(iter(DIAPERS))
+    return values
+
+
 def add_event(
     conn: sqlite3.Connection,
     baby_id: int,
@@ -294,45 +321,47 @@ def add_event(
     diaper: str = "",
     user_id: int | None = None,
 ) -> int:
-    """Log one entry. Only the fields for `kind` are kept; the rest are ignored."""
-    if kind not in KINDS:
-        raise BabyError("Pick what happened.")
-    if minute < 0 or minute >= 24 * 60 or minute % STEP:
-        raise BabyError("Pick a time.")
+    """Log one entry."""
+    values = _event_values(kind, minute, milk, ml, food, grams, diaper)
     if get_baby(conn, baby_id) is None:
         raise BabyError("That baby is no longer in the app.")
-    values: dict[str, object] = dict.fromkeys(("milk", "ml", "food", "grams", "diaper"))
-    if kind == "milk":
-        values["milk"] = milk if milk in MILK else next(iter(MILK))
-        values["ml"] = _positive(ml, "ml", MAX_ML)
-    elif kind == "food":
-        name = " ".join(food.split())
-        if not name:
-            raise BabyError("Type what the baby ate.")
-        if len(name) > MAX_FOOD:
-            raise BabyError(f"Keep the food under {MAX_FOOD} characters.")
-        values["food"] = name[0].upper() + name[1:]
-        values["grams"] = _positive(grams, "grams", MAX_GRAMS)
-    elif kind == "diaper":
-        values["diaper"] = diaper if diaper in DIAPERS else next(iter(DIAPERS))
     cur = conn.execute(
         """
         INSERT INTO baby_events
             (baby_id, day, minute, kind, logged_by, milk, ml, food, grams, diaper)
         VALUES (:baby_id, :day, :minute, :kind, :logged_by, :milk, :ml, :food, :grams, :diaper)
         """,
-        {
-            "baby_id": baby_id,
-            "day": day.isoformat(),
-            "minute": minute,
-            "kind": kind,
-            "logged_by": user_id,
-            **values,
-        },
+        {"baby_id": baby_id, "day": day.isoformat(), "logged_by": user_id, **values},
     )
     if cur.lastrowid is None:
         raise RuntimeError("insert did not return an id")
     return cur.lastrowid
+
+
+def update_event(
+    conn: sqlite3.Connection,
+    event_id: int,
+    minute: int,
+    kind: str,
+    *,
+    milk: str = "",
+    ml: str = "",
+    food: str = "",
+    grams: str = "",
+    diaper: str = "",
+) -> None:
+    """Change an entry's time and what happened. Its day and who logged it stay."""
+    values = _event_values(kind, minute, milk, ml, food, grams, diaper)
+    cur = conn.execute(
+        """
+        UPDATE baby_events SET minute = :minute, kind = :kind, milk = :milk, ml = :ml,
+            food = :food, grams = :grams, diaper = :diaper
+        WHERE id = :id
+        """,
+        {"id": event_id, **values},
+    )
+    if cur.rowcount == 0:
+        raise BabyError("That entry was removed in the meantime.")
 
 
 def delete_event(conn: sqlite3.Connection, event_id: int) -> bool:

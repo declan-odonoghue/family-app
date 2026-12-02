@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+
+- Baby log: entries can be edited. Tap ⋯ on an entry to change its time, what
+  happened or its details, or to remove it (who logged it is shown there too).
+- Baby log is much more compact on a phone: the name and age fit on one line,
+  the daycare switch sits next to the day, and the summary and the entry types
+  use icons (bottle, spoon, sleeping face, awake face, diaper). Adding an entry
+  takes two rows: type and time, then details and **Add**. Each entry in the
+  day's list is one line with its icon.
+- The menu row under the header is gone; every part of the app is reached from
+  the home page tiles, and **Family app** at the top left goes home. The Tasks
+  page has a **To-do** button back to the monthly view.
+
 ## 0.5.0
 
 - Baby log: add your babies with their date of birth; their age (days, weeks,

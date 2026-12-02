@@ -33,6 +33,21 @@ def log(c, baby_id, kind, time="08:00", day="2026-12-02", **fields):
     return post(c, "baby-log", id=baby_id, day=day, time=time, kind=kind, **fields)
 
 
+def entries(page):
+    """[(time, title, details)] for every entry in the day's list."""
+    return re.findall(
+        r'<span class="event-time">([\d:]+)</span>\s*'
+        r'<span class="entry-text"><strong>([^<]+)</strong>'
+        r'(?: <span class="meta">([^<]*)</span>)?',
+        page,
+    )
+
+
+def summary(page):
+    """{label: text} for the chips at the top of the day."""
+    return dict(re.findall(r'<span class="sr-only">(\w+)</span> ([^<]+)</li>', page))
+
+
 def test_pages_need_login(set_up_client):
     for path in ("baby", "babies"):
         assert set_up_client.get(path, follow_redirects=False).headers["location"] == "login"
@@ -47,8 +62,8 @@ def test_add_baby_opens_their_log_with_age(c):
     r = post(c, "baby-add", name="Mia", birth_date="2026-07-20")
     assert r.headers["location"] == "baby?id=1&day=2026-12-02"
     page = c.get(r.headers["location"]).text
-    assert 'Mia <span class="count">4 months 12 days</span>' in page
-    assert "Wed 02 Dec · Today" in page
+    assert 'Mia <span class="age">4 months 12 days</span>' in page
+    assert '<span class="day-name">Today</span>' in page
     assert "<option selected>09:45</option>" in page  # now, on the 15-minute grid
     assert '<input type="radio" name="milk" value="formula" checked>' in page
     assert "Nothing logged on this day yet." in page
@@ -59,6 +74,7 @@ def test_other_days_default_to_noon_and_navigate(c):
     b = add_baby(c)
     page = c.get(f"baby?id={b}&day=2026-11-30").text
     assert "<option selected>12:00</option>" in page
+    assert '<span class="day-name">Mon 30 Nov</span>' in page
     assert f'href="baby?id={b}&amp;day=2026-11-29"' in page
     assert f'href="baby?id={b}&amp;day=2026-12-01"' in page
     assert f'href="baby?id={b}&amp;day=2026-12-02">Today</a>' in page
@@ -85,26 +101,22 @@ def test_log_a_day(c):
     log(c, b, "sleep", time="13:00")
 
     page = c.get(f"baby?id={b}").text
-    entries = re.findall(
-        r'<span class="event-time">([\d:]+)</span>\s*'
-        r'<div class="item-main">\s*<strong>([^<]+)</strong>',
-        page,
-    )
-    assert entries == [
-        ("06:30", "Woke up"),
-        ("07:00", "Formula"),
-        ("09:00", "Breast milk"),
-        ("12:00", "Banana"),
-        ("12:15", "Diaper: wet and dirty"),
-        ("13:00", "Fell asleep"),
+    assert entries(page) == [
+        ("06:30", "Woke up", "slept 11h 30m"),
+        ("07:00", "Formula", "180 ml"),
+        ("09:00", "Breast milk", ""),
+        ("12:00", "Banana", "45 g"),
+        ("12:15", "Diaper: wet and dirty", ""),
+        ("13:00", "Fell asleep", ""),
     ]
-    assert "11h 30m · alice_example" in page.replace("slept ", "")
-    assert "180 ml · alice_example" in page and "45 g · alice_example" in page
-    assert "<strong>Milk</strong> 2× · 180 ml" in page
-    assert "<strong>Food</strong> 1× · 45 g" in page
-    assert "<strong>Diapers</strong> 1" in page
-    # 00:00-06:30; the 13:00 nap is later than now (09:52 on the test clock)
-    assert "<strong>Sleep</strong> 6h 30m" in page
+    assert "Logged by alice_example" in page
+    # Sleep: 00:00-06:30; the 13:00 nap is later than now (09:52 on the test clock)
+    assert summary(page) == {
+        "Milk": "2× · 180 ml",
+        "Food": "1× · 45 g",
+        "Sleep": "6h 30m",
+        "Diapers": "1",
+    }
     assert "Asleep since 13:00" in page
     assert '<option value="Banana">' in page
 
@@ -133,6 +145,39 @@ def test_remove_entry(c):
     assert "already removed" in c.get(f"baby?id={b}").text
 
 
+def test_edit_entry(c):
+    b = add_baby(c)
+    log(c, b, "milk", time="07:00", ml="180")
+    event = re.search(r'name="event" value="(\d+)"', c.get(f"baby?id={b}").text).group(1)
+
+    def edit(**fields):
+        return post(c, "baby-log-edit", id=b, day="2026-12-02", event=event, **fields)
+
+    page = c.get(f"baby?id={b}").text
+    assert "<option selected>07:00</option>" in page  # the edit form starts from the entry
+    assert 'value="180"' in page
+
+    r = edit(time="07:15", kind="milk", milk="breast", ml="200")
+    assert r.headers["location"] == f"baby?id={b}&day=2026-12-02"
+    assert entries(c.get(f"baby?id={b}").text) == [("07:15", "Breast milk", "200 ml")]
+
+    # Changing the kind keeps only the new kind's details.
+    edit(time="07:15", kind="food", food="pear", grams="", ml="200")
+    page = c.get(f"baby?id={b}").text
+    assert entries(page) == [("07:15", "Pear", "")]
+    assert summary(page)["Milk"] == "0×" and summary(page)["Food"] == "1×"
+
+    edit(time="07:15", kind="food", food="")
+    assert "Type what the baby ate." in c.get(f"baby?id={b}").text
+    edit(time="07:20", kind="food", food="Pear")
+    assert "Pick a time." in c.get(f"baby?id={b}").text
+    assert entries(c.get(f"baby?id={b}").text) == [("07:15", "Pear", "")]
+
+    post(c, "baby-log-delete", id=b, day="2026-12-02", event=event)
+    edit(time="08:00", kind="wake")
+    assert "removed in the meantime" in c.get(f"baby?id={b}").text
+
+
 def test_daycare_switch(c):
     b = add_baby(c)
     assert 'aria-pressed="false"' in c.get(f"baby?id={b}").text
@@ -149,7 +194,7 @@ def test_two_babies(c):
     mia = add_baby(c)
     leo = add_baby(c, "Leo", "2024-10-02")
     page = c.get(f"baby?id={leo}").text
-    assert 'Leo <span class="count">2 years 2 months</span>' in page
+    assert 'Leo <span class="age">2 years 2 months</span>' in page
     assert f'<a href="baby?id={mia}&amp;day=2026-12-02">Mia</a>' in page
     assert c.get("baby?id=nonsense").status_code == 200  # falls back to the first
     home = c.get("/").text
@@ -172,6 +217,7 @@ def test_posts_need_csrf(c):
         "baby-edit",
         "baby-delete",
         "baby-log",
+        "baby-log-edit",
         "baby-log-delete",
         "baby-daycare",
     ):

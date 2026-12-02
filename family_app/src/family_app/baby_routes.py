@@ -29,6 +29,11 @@ def _date(value: object) -> date | None:
         return None
 
 
+def _details(form: FormData) -> dict[str, str]:
+    """The kind-specific fields of an entry form."""
+    return {k: str(form.get(k, "")) for k in ("milk", "ml", "food", "grams", "diaper")}
+
+
 def log_url(baby_id: int, day: date) -> str:
     return f"baby?id={baby_id}&day={day.isoformat()}"
 
@@ -106,12 +111,26 @@ def register(
                     day,
                     minute,
                     str(form.get("kind", "")),
-                    milk=str(form.get("milk", "")),
-                    ml=str(form.get("ml", "")),
-                    food=str(form.get("food", "")),
-                    grams=str(form.get("grams", "")),
-                    diaper=str(form.get("diaper", "")),
                     user_id=user.id,
+                    **_details(form),
+                )
+        except baby.BabyError as exc:
+            flash(request, str(exc))
+        return back_to_log(form)
+
+    @app.post("/baby-log-edit", dependencies=[Depends(check_csrf)])
+    async def baby_log_edit(request: Request) -> Response:
+        if current_user(request) is None:
+            return login_needed()
+        form = await request.form()
+        event_id = _int(form.get("event"))
+        try:
+            if event_id is None:
+                raise baby.BabyError("That entry was removed in the meantime.")
+            minute = baby.parse_minute(str(form.get("time", "")))
+            with db.transaction(conn):
+                baby.update_event(
+                    conn, event_id, minute, str(form.get("kind", "")), **_details(form)
                 )
         except baby.BabyError as exc:
             flash(request, str(exc))
