@@ -56,9 +56,11 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
     the recipe.
   - `baby.py` + `baby_routes.py`: baby log. Babies (name, date of birth, age),
     entries per day on a 15-minute grid (`baby?id=1&day=YYYY-MM-DD`), daycare
-    days, `babies` to manage them. Sleep durations pair each wake-up with the
-    sleep before it. The current time of day comes from `app.state.clock()`
-    (tests replace it), like `app.state.today()`.
+    days, `babies` to manage them. A sleep is one entry (`slept` minutes, NULL
+    while asleep); "woke up" is an action that ends the open sleep, not an entry. The current time of day comes from `app.state.clock()`
+    (tests replace it), like `app.state.today()`. Its icons are macros in
+    `templates/_baby_icons.html`. There is no menu row: pages are reached from
+    the home page tiles.
 - `family_app/src/family_app/static/htmx.min.js`: HTMX 2.0.11 (0BSD), vendored
   from the npm package `htmx.org` after checking its sha512 against the registry.
   To update: download the new tarball, verify it the same way, copy

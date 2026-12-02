@@ -6,9 +6,9 @@ Rules:
 - Each entry is one moment on a 15-minute grid: milk (formula by default, or
   breast milk, optionally with ml), food (what and optionally how many grams),
   fell asleep, woke up, or a diaper change (wet, dirty or both).
-- Sleep is logged as separate "fell asleep" and "woke up" entries. Each wake-up
-  is paired with the sleep before it, also across midnight, to show how long
-  the baby slept.
+- A sleep is one entry: when it started and how long it lasted. Log it when
+  the baby falls asleep and end it with "woke up" (or give both times at once).
+  A night's sleep shows on both days it touches.
 - A day is either a daycare day or not (not, unless set).
 """
 
@@ -27,10 +27,11 @@ STEP = 15  # minutes
 KINDS = {
     "milk": "Milk",
     "food": "Food",
-    "sleep": "Fell asleep",
-    "wake": "Woke up",
+    "sleep": "Sleep",
+    "wake": "Woke up",  # ends the open sleep; not an entry of its own
     "diaper": "Diaper",
 }
+ENTRY_KINDS = {k: v for k, v in KINDS.items() if k != "wake"}  # what an entry can be
 MILK = {"formula": "Formula", "breast": "Breast milk"}  # first = default
 DIAPERS = {"wet": "Wet", "dirty": "Dirty", "both": "Wet and dirty"}  # first = default
 
@@ -238,6 +239,7 @@ class Event:
     food: str | None = None
     grams: int | None = None
     diaper: str | None = None
+    slept: int | None = None  # minutes; None = still asleep
     logged_by: str | None = None
 
     @property
@@ -247,6 +249,16 @@ class Event:
     @property
     def time(self) -> str:
         return fmt_minute(self.minute)
+
+    @property
+    def end(self) -> datetime | None:
+        """When a sleep ended (None while still asleep, and for other entries)."""
+        return self.at + timedelta(minutes=self.slept) if self.slept else None
+
+    @property
+    def until(self) -> str:
+        """End time of a sleep as HH:MM, or "" while still asleep."""
+        return self.end.strftime("%H:%M") if self.end else ""
 
     @property
     def title(self) -> str:
@@ -280,28 +292,35 @@ def _positive(value: str, unit: str, limit: int) -> int | None:
     return n
 
 
-def add_event(
-    conn: sqlite3.Connection,
-    baby_id: int,
-    day: date,
-    minute: int,
+def sleep_length(start: int, until: str) -> int | None:
+    """Minutes from `start` to the time `until` ("HH:MM", the next day if it is
+    not later), or None for "still asleep" (empty)."""
+    if not until.strip():
+        return None
+    end = parse_minute(until)
+    if end == start:
+        raise BabyError("A sleep can't end at the time it started.")
+    return (end - start) % (24 * 60)
+
+
+def _event_values(
     kind: str,
-    *,
-    milk: str = "",
-    ml: str = "",
-    food: str = "",
-    grams: str = "",
-    diaper: str = "",
-    user_id: int | None = None,
-) -> int:
-    """Log one entry. Only the fields for `kind` are kept; the rest are ignored."""
-    if kind not in KINDS:
+    minute: int,
+    milk: str,
+    ml: str,
+    food: str,
+    grams: str,
+    diaper: str,
+    until: str,
+) -> dict[str, object]:
+    """Checked column values for one entry. Only the fields for `kind` are kept;
+    the rest are stored as NULL."""
+    if kind not in ENTRY_KINDS:
         raise BabyError("Pick what happened.")
     if minute < 0 or minute >= 24 * 60 or minute % STEP:
         raise BabyError("Pick a time.")
-    if get_baby(conn, baby_id) is None:
-        raise BabyError("That baby is no longer in the app.")
-    values: dict[str, object] = dict.fromkeys(("milk", "ml", "food", "grams", "diaper"))
+    values: dict[str, object] = {"kind": kind, "minute": minute}
+    values |= dict.fromkeys(("milk", "ml", "food", "grams", "diaper", "slept"))
     if kind == "milk":
         values["milk"] = milk if milk in MILK else next(iter(MILK))
         values["ml"] = _positive(ml, "ml", MAX_ML)
@@ -315,24 +334,92 @@ def add_event(
         values["grams"] = _positive(grams, "grams", MAX_GRAMS)
     elif kind == "diaper":
         values["diaper"] = diaper if diaper in DIAPERS else next(iter(DIAPERS))
+    elif kind == "sleep":
+        values["slept"] = sleep_length(minute, until)
+    return values
+
+
+def add_event(
+    conn: sqlite3.Connection,
+    baby_id: int,
+    day: date,
+    minute: int,
+    kind: str,
+    *,
+    milk: str = "",
+    ml: str = "",
+    food: str = "",
+    grams: str = "",
+    diaper: str = "",
+    until: str = "",
+    user_id: int | None = None,
+) -> int:
+    """Log one entry."""
+    values = _event_values(kind, minute, milk, ml, food, grams, diaper, until)
+    if get_baby(conn, baby_id) is None:
+        raise BabyError("That baby is no longer in the app.")
     cur = conn.execute(
         """
         INSERT INTO baby_events
-            (baby_id, day, minute, kind, logged_by, milk, ml, food, grams, diaper)
-        VALUES (:baby_id, :day, :minute, :kind, :logged_by, :milk, :ml, :food, :grams, :diaper)
+            (baby_id, day, minute, kind, logged_by, milk, ml, food, grams, diaper, slept)
+        VALUES (:baby_id, :day, :minute, :kind, :logged_by, :milk, :ml, :food, :grams, :diaper,
+                :slept)
         """,
-        {
-            "baby_id": baby_id,
-            "day": day.isoformat(),
-            "minute": minute,
-            "kind": kind,
-            "logged_by": user_id,
-            **values,
-        },
+        {"baby_id": baby_id, "day": day.isoformat(), "logged_by": user_id, **values},
     )
     if cur.lastrowid is None:
         raise RuntimeError("insert did not return an id")
     return cur.lastrowid
+
+
+def update_event(
+    conn: sqlite3.Connection,
+    event_id: int,
+    minute: int,
+    kind: str,
+    *,
+    milk: str = "",
+    ml: str = "",
+    food: str = "",
+    grams: str = "",
+    diaper: str = "",
+    until: str = "",
+) -> None:
+    """Change an entry's time and what happened. Its day and who logged it stay."""
+    values = _event_values(kind, minute, milk, ml, food, grams, diaper, until)
+    cur = conn.execute(
+        """
+        UPDATE baby_events SET minute = :minute, kind = :kind, milk = :milk, ml = :ml,
+            food = :food, grams = :grams, diaper = :diaper, slept = :slept
+        WHERE id = :id
+        """,
+        {"id": event_id, **values},
+    )
+    if cur.rowcount == 0:
+        raise BabyError("That entry was removed in the meantime.")
+
+
+def end_sleep(conn: sqlite3.Connection, baby_id: int, day: date, minute: int) -> Event:
+    """ "Woke up": end the baby's sleep that has no end yet. Returns that sleep."""
+    row = conn.execute(
+        _EVENT_SELECT
+        + """ WHERE e.baby_id = ? AND e.kind = 'sleep' AND e.slept IS NULL
+              ORDER BY e.day DESC, e.minute DESC LIMIT 1""",
+        (baby_id,),
+    ).fetchone()
+    if row is None:
+        raise BabyError("There is no sleep to end. Log when the baby fell asleep first.")
+    sleep = _event(row)
+    woke = datetime.combine(day, time()) + timedelta(minutes=minute)
+    length = int((woke - sleep.at).total_seconds()) // 60
+    if length <= 0:
+        raise BabyError(f"That is before the baby fell asleep ({sleep.at:%a %H:%M}).")
+    if length > 24 * 60:
+        raise BabyError(
+            f"The open sleep started on {sleep.at:%a %d %b %H:%M}. Use ⋯ on it to fix it."
+        )
+    conn.execute("UPDATE baby_events SET slept = ? WHERE id = ?", (length, sleep.id))
+    return sleep
 
 
 def delete_event(conn: sqlite3.Connection, event_id: int) -> bool:
@@ -340,7 +427,7 @@ def delete_event(conn: sqlite3.Connection, event_id: int) -> bool:
 
 
 _EVENT_SELECT = """
-    SELECT e.id, e.day, e.minute, e.kind, e.milk, e.ml, e.food, e.grams, e.diaper,
+    SELECT e.id, e.day, e.minute, e.kind, e.milk, e.ml, e.food, e.grams, e.diaper, e.slept,
            u.username AS logged_by
     FROM baby_events e LEFT JOIN users u ON u.id = e.logged_by
 """
@@ -357,6 +444,7 @@ def _event(r: sqlite3.Row) -> Event:
         food=r["food"],
         grams=r["grams"],
         diaper=r["diaper"],
+        slept=r["slept"],
         logged_by=r["logged_by"],
     )
 
@@ -388,28 +476,15 @@ def food_names(conn: sqlite3.Connection, limit: int = 100) -> list[str]:
 @dataclass(frozen=True)
 class Nap:
     start: datetime
-    end: datetime | None  # None = still asleep (no wake-up logged yet)
-    wake_id: int | None
+    end: datetime | None  # None = still asleep
 
 
 def naps(events: list[Event]) -> list[Nap]:
-    """Pair each "woke up" with the "fell asleep" before it. A second "fell asleep"
-    without a wake-up in between is ignored; so is a wake-up without a sleep."""
-    out = []
-    start: datetime | None = None
-    for e in sorted(events, key=lambda e: (e.at, e.id)):
-        if e.kind == "sleep" and start is None:
-            start = e.at
-        elif e.kind == "wake" and start is not None:
-            out.append(Nap(start, e.at, e.id))
-            start = None
-    if start is not None:
-        out.append(Nap(start, None, None))
-    return out
+    return [Nap(e.at, e.end) for e in events if e.kind == "sleep"]
 
 
 def sleep_within(spans: list[Nap], day: date, now: datetime) -> timedelta:
-    """Total sleep that falls on `day`. A sleep with no wake-up yet counts until
+    """Total sleep that falls on `day`. A sleep with no end yet counts until
     `now` (or the end of the day, for a day already over)."""
     day_start = datetime.combine(day, time())
     day_end = day_start + timedelta(days=1)
@@ -427,9 +502,8 @@ def sleep_within(spans: list[Nap], day: date, now: datetime) -> timedelta:
 
 @dataclass(frozen=True)
 class DayLog:
-    events: list[Event]
-    slept_before: dict[int, timedelta]  # wake event id -> how long the sleep was
-    asleep_since: datetime | None  # set when the last sleep has no wake-up yet
+    events: list[Event]  # this day's, plus a sleep from the day before that runs into it
+    asleep_since: datetime | None  # start of a sleep with no end yet
     daycare: bool
     milk_feeds: int
     milk_ml: int
@@ -440,27 +514,27 @@ class DayLog:
 
 
 def day_log(conn: sqlite3.Connection, baby_id: int, day: date, now: datetime) -> DayLog:
-    # A night's sleep may start the evening before; the day after may hold the
-    # wake-up for a sleep that started late on this day.
-    around = events_between(conn, baby_id, day - timedelta(days=1), day + timedelta(days=1))
-    events = [e for e in around if e.day == day]
-    spans = naps([e for e in around if e.kind in ("sleep", "wake")])
-    slept_before = {
-        n.wake_id: n.end - n.start for n in spans if n.wake_id is not None and n.end is not None
-    }
-    day_end = datetime.combine(day + timedelta(days=1), time())
-    open_naps = [n for n in spans if n.end is None and n.start < day_end]
-    milk = [e for e in events if e.kind == "milk"]
-    food = [e for e in events if e.kind == "food"]
+    day_start = datetime.combine(day, time())
+    # A night's sleep may start the evening before.
+    around = events_between(conn, baby_id, day - timedelta(days=1), day)
+    carried = [
+        e
+        for e in around
+        if e.day < day and e.kind == "sleep" and (e.end is None or e.end > day_start)
+    ]
+    own = [e for e in around if e.day == day]
+    events = carried + own
+    open_sleeps = [e for e in events if e.kind == "sleep" and e.end is None]
+    milk = [e for e in own if e.kind == "milk"]
+    food = [e for e in own if e.kind == "food"]
     return DayLog(
         events=events,
-        slept_before=slept_before,
-        asleep_since=open_naps[-1].start if open_naps else None,
+        asleep_since=open_sleeps[-1].at if open_sleeps else None,
         daycare=daycare_on(conn, baby_id, day),
         milk_feeds=len(milk),
         milk_ml=sum(e.ml or 0 for e in milk),
         food_count=len(food),
         food_grams=sum(e.grams or 0 for e in food),
-        diapers=sum(1 for e in events if e.kind == "diaper"),
-        sleep_total=sleep_within(spans, day, now),
+        diapers=sum(1 for e in own if e.kind == "diaper"),
+        sleep_total=sleep_within(naps(events), day, now),
     )

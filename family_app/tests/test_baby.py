@@ -118,30 +118,86 @@ def at(day, hhmm):
     return datetime.combine(date.fromisoformat(day), time.fromisoformat(hhmm))
 
 
-def test_sleep_pairs_across_midnight(conn):
+def test_sleep_is_one_entry_across_midnight(conn):
     b = baby.add_baby(conn, "Mia", date(2026, 8, 1))
     d1, d2 = date(2026, 12, 1), date(2026, 12, 2)
-    baby.add_event(conn, b, d1, 19 * 60 + 30, "sleep")
-    baby.add_event(conn, b, d2, 6 * 60 + 15, "wake")
-    baby.add_event(conn, b, d2, 6 * 60 + 30, "wake")  # stray wake-up: ignored
-    baby.add_event(conn, b, d2, 13 * 60, "sleep")
-    baby.add_event(conn, b, d2, 13 * 60 + 15, "sleep")  # double sleep: first one counts
-    baby.add_event(conn, b, d2, 14 * 60 + 30, "wake")
-    baby.add_event(conn, b, d2, 20 * 60, "sleep")
+    night = baby.add_event(conn, b, d1, 19 * 60 + 30, "sleep")
+    baby.end_sleep(conn, b, d2, 6 * 60 + 15)
+    baby.add_event(conn, b, d2, 13 * 60, "sleep", until="14:30")  # both times at once
+    baby.add_event(conn, b, d2, 20 * 60, "sleep")  # still asleep
 
     log = baby.day_log(conn, b, d2, at("2026-12-02", "21:10"))
-    wakes = [e for e in log.events if e.kind == "wake"]
-    assert log.slept_before[wakes[0].id] == timedelta(hours=10, minutes=45)
-    assert wakes[1].id not in log.slept_before
-    assert log.slept_before[wakes[2].id] == timedelta(hours=1, minutes=30)
+    sleeps = [(e.id, e.time, e.until, e.end - e.at if e.end else None) for e in log.events]
+    assert sleeps[0] == (night, "19:30", "06:15", timedelta(hours=10, minutes=45))  # from Tue
+    assert sleeps[1][1:] == ("13:00", "14:30", timedelta(hours=1, minutes=30))
+    assert sleeps[2][1:] == ("20:00", "", None)
     # 00:00-06:15 + 13:00-14:30 + 20:00-21:10 (still asleep)
     assert log.sleep_total == timedelta(hours=8, minutes=55)
     assert log.asleep_since == at("2026-12-02", "20:00")
+    assert conn.execute("SELECT COUNT(*) FROM baby_events WHERE kind = 'wake'").fetchone()[0] == 0
 
-    # The evening before only counts its own part of the night.
+    # The evening before only counts its own part of the night, and lists it too.
     before = baby.day_log(conn, b, d1, at("2026-12-02", "21:10"))
     assert before.sleep_total == timedelta(hours=4, minutes=30)
+    assert [e.id for e in before.events] == [night]
     assert before.asleep_since is None
+    # The next day only the sleep that is still going carries over, not the night before.
+    after = baby.day_log(conn, b, date(2026, 12, 3), at("2026-12-03", "08:00"))
+    assert [e.id for e in after.events] == [sleeps[2][0]]
+    assert after.asleep_since == at("2026-12-02", "20:00")
+
+
+def test_sleep_until_and_end_sleep_checks(conn):
+    b = baby.add_baby(conn, "Mia", date(2026, 8, 1))
+    d = date(2026, 12, 2)
+    assert baby.sleep_length(22 * 60, "06:00") == 8 * 60  # past midnight
+    assert baby.sleep_length(22 * 60, "") is None
+    with pytest.raises(baby.BabyError, match="can't end at the time it started"):
+        baby.sleep_length(600, "10:00")
+    with pytest.raises(baby.BabyError, match="no sleep to end"):
+        baby.end_sleep(conn, b, d, 600)
+    baby.add_event(conn, b, d, 600, "sleep")
+    with pytest.raises(baby.BabyError, match="before the baby fell asleep"):
+        baby.end_sleep(conn, b, d, 600)
+    with pytest.raises(baby.BabyError, match="Use ⋯ on it"):
+        baby.end_sleep(conn, b, d + timedelta(days=2), 600)
+    sleep = baby.end_sleep(conn, b, d, 645)
+    assert baby.events_between(conn, b, d, d)[0].slept == 45 and sleep.minute == 600
+    with pytest.raises(baby.BabyError, match="no sleep to end"):  # already ended
+        baby.end_sleep(conn, b, d, 700)
+    with pytest.raises(baby.BabyError, match="Pick what happened"):  # not an entry
+        baby.add_event(conn, b, d, 700, "wake")
+
+
+def test_migration_merges_sleep_and_wake(tmp_path):
+    c = db.connect(tmp_path / "old.db")
+    for number, sql in db._migrations():
+        if number <= 5:
+            c.executescript(f"BEGIN;\n{sql}\nPRAGMA user_version = {number};\nCOMMIT;")
+    c.execute("INSERT INTO babies (id, name, birth_date) VALUES (1, 'Mia', '2026-08-01')")
+    rows = [
+        ("2026-12-01", 1170, "sleep"),  # 19:30 -> 06:15 next day
+        ("2026-12-02", 375, "wake"),
+        ("2026-12-02", 390, "wake"),  # stray: removed
+        ("2026-12-02", 420, "milk"),
+        ("2026-12-02", 780, "sleep"),  # 13:00 -> 14:30
+        ("2026-12-02", 870, "wake"),
+        ("2026-12-02", 1200, "sleep"),  # 20:00, no wake-up yet
+    ]
+    for day, minute, kind in rows:
+        c.execute(
+            "INSERT INTO baby_events (baby_id, day, minute, kind) VALUES (1, ?, ?, ?)",
+            (day, minute, kind),
+        )
+    db.migrate(c)
+    got = c.execute("SELECT day, minute, kind, slept FROM baby_events ORDER BY id").fetchall()
+    assert [tuple(r) for r in got] == [
+        ("2026-12-01", 1170, "sleep", 645),
+        ("2026-12-02", 420, "milk", None),
+        ("2026-12-02", 780, "sleep", 90),
+        ("2026-12-02", 1200, "sleep", None),
+    ]
+    c.close()
 
 
 def test_day_summary_and_daycare(conn):

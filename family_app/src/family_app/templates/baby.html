@@ -1,15 +1,83 @@
 {% extends "base.html" %}
+{% from "_baby_icons.html" import icon %}
 {% block title %}{{ baby.name }} · Baby log · Family app{% endblock %}
 {% block messages %}{% endblock %}
+
+{# Short labels for the choice buttons; full names are in baby.MILK / DIAPERS. #}
+{% set milk_short = {"formula": "Formula", "breast": "Breast"} %}
+{% set diaper_short = {"wet": "Wet", "dirty": "Dirty", "both": "Both"} %}
+{# In the add form sleep is started and ended with two buttons. #}
+{% set pick_labels = {"sleep": "Fell asleep", "wake": "Woke up (ends the sleep)"} %}
+
+{# What happened, when, and the details for that kind of entry. Used to add an
+   entry (e = none) and to edit one. Kind and time share the first row; the
+   details and the button the second. Without :has support all details show. #}
+{% macro entry_fields(e, time) %}
+<fieldset class="baby-kinds">
+  <legend class="sr-only">{{ "Edit entry" if e else "Add to the log" }}</legend>
+  <div class="kind-row">
+    {% for value, label in (entry_kinds if e else kinds).items() %}
+    {% set label = label if e else pick_labels.get(value, label) %}
+    <label class="kind-pick baby-{{ value }}" title="{{ label }}">
+      <input type="radio" name="kind" value="{{ value }}"{% if (e.kind if e else "milk") == value %} checked{% endif %}>
+      {{ icon(value) }}<span class="sr-only">{{ label }}</span>
+    </label>
+    {% endfor %}
+    <label class="time-pick"><span class="sr-only">Time</span>
+      <select name="time">
+        {% for t in times %}<option{% if t == time %} selected{% endif %}>{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="detail-row">
+    <div class="when when-milk">
+      {% for value, label in milk_short.items() %}
+      <label class="pill"><input type="radio" name="milk" value="{{ value }}"{% if (e.milk if e and e.milk else "formula") == value %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+      <label class="amount"><span class="sr-only">Amount in ml (optional)</span>
+        <input type="number" name="ml" min="1" max="1000" step="1" inputmode="numeric" placeholder="ml"
+               value="{{ e.ml if e and e.ml else '' }}"></label>
+    </div>
+    <div class="when when-food">
+      <label class="grow"><span class="sr-only">Food</span>
+        <input name="food" list="food-names" maxlength="60" autocomplete="off" placeholder="Food, e.g. Banana"
+               value="{{ e.food if e and e.food else '' }}"></label>
+      <label class="amount"><span class="sr-only">Amount in grams (optional)</span>
+        <input type="number" name="grams" min="1" max="2000" step="1" inputmode="numeric" placeholder="g"
+               value="{{ e.grams if e and e.grams else '' }}"></label>
+    </div>
+    <div class="when when-sleep">
+      <label>{{ "Until" if e else "Woke at" }}
+        <select name="until">
+          <option value="">{{ "still asleep" if e else "– asleep now" }}</option>
+          {% for t in times %}<option{% if e and t == e.until %} selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    {% if not e %}
+    <div class="when when-wake">
+      <span class="hint">{% if log.asleep_since %}Ends the sleep from {{ log.asleep_since.strftime("%H:%M") }}{% else %}No sleep to end{% endif %}</span>
+    </div>
+    {% endif %}
+    <div class="when when-diaper">
+      {% for value, label in diaper_short.items() %}
+      <label class="pill"><input type="radio" name="diaper" value="{{ value }}"{% if (e.diaper if e and e.diaper else "wet") == value %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
+    <button type="submit">{{ "Save" if e else "Add" }}</button>
+  </div>
+</fieldset>
+{% endmacro %}
+
 {% block content %}
-{# Logging, removing and the daycare switch update #babylog in place without
-   adding history entries; the day and baby links are real navigation and do. #}
+{# Logging, editing, removing and the daycare switch update #babylog in place
+   without adding history entries; the day and baby links are real navigation. #}
 <section id="babylog" hx-boost="true" hx-target="#babylog" hx-select="#babylog" hx-swap="outerHTML"
          hx-push-url="false">
   {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
-  <div class="title-row">
-    <h1>{{ baby.name }} <span class="count">{{ age }}</span></h1>
-    <a class="button quiet" href="babies" hx-boost="false">Babies</a>
+  <div class="baby-head">
+    <h1>{{ baby.name }} <span class="age">{{ age }}</span></h1>
+    <a class="button quiet small" href="babies" hx-boost="false">Babies</a>
   </div>
 
   {% if babies|length > 1 %}
@@ -20,99 +88,75 @@
   </nav>
   {% endif %}
 
-  <nav class="week-nav" aria-label="Day" hx-push-url="true">
-    <a class="button quiet" href="{{ prev_day }}" aria-label="Previous day">‹</a>
-    <span class="week-range">{{ day.strftime("%a %d %b") }}{% if is_today %} · Today{% endif %}</span>
-    <a class="button quiet" href="{{ next_day }}" aria-label="Next day">›</a>
-    {% if not is_today %}<a href="{{ today_url }}">Today</a>{% endif %}
-  </nav>
-
-  <form method="post" action="baby-daycare" class="daycare">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="id" value="{{ baby.id }}">
-    <input type="hidden" name="day" value="{{ day.isoformat() }}">
-    <input type="hidden" name="daycare" value="{{ '0' if log.daycare else '1' }}">
-    <button class="toggle" aria-pressed="{{ 'true' if log.daycare else 'false' }}">
-      <span class="box{% if log.daycare %} checked{% endif %}" aria-hidden="true">{% if log.daycare %}✓{% endif %}</span>
-      At daycare
-    </button>
-  </form>
+  <div class="day-bar">
+    <nav class="day-nav" aria-label="Day" hx-push-url="true">
+      <a class="button quiet small" href="{{ prev_day }}" aria-label="Previous day">‹</a>
+      <span class="day-name">{{ "Today" if is_today else day.strftime("%a %d %b") }}</span>
+      <a class="button quiet small" href="{{ next_day }}" aria-label="Next day">›</a>
+      {% if not is_today %}<a href="{{ today_url }}">Today</a>{% endif %}
+    </nav>
+    <form method="post" action="baby-daycare" class="daycare">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ baby.id }}">
+      <input type="hidden" name="day" value="{{ day.isoformat() }}">
+      <input type="hidden" name="daycare" value="{{ '0' if log.daycare else '1' }}">
+      <button class="toggle" aria-pressed="{{ 'true' if log.daycare else 'false' }}">
+        <span class="box{% if log.daycare %} checked{% endif %}" aria-hidden="true">{% if log.daycare %}✓{% endif %}</span>
+        Daycare
+      </button>
+    </form>
+  </div>
 
   <ul class="baby-summary" aria-label="Day summary">
-    <li class="baby-milk"><strong>Milk</strong> {{ log.milk_feeds }}×{% if log.milk_ml %} · {{ log.milk_ml }} ml{% endif %}</li>
-    <li class="baby-food"><strong>Food</strong> {{ log.food_count }}×{% if log.food_grams %} · {{ log.food_grams }} g{% endif %}</li>
-    <li class="baby-sleep"><strong>Sleep</strong> {{ fmt_duration(log.sleep_total) }}</li>
-    <li class="baby-diaper"><strong>Diapers</strong> {{ log.diapers }}</li>
+    <li class="baby-milk" title="Milk">{{ icon("milk") }}<span class="sr-only">Milk</span> {{ log.milk_feeds }}×{% if log.milk_ml %} · {{ log.milk_ml }} ml{% endif %}</li>
+    <li class="baby-food" title="Food">{{ icon("food") }}<span class="sr-only">Food</span> {{ log.food_count }}×{% if log.food_grams %} · {{ log.food_grams }} g{% endif %}</li>
+    <li class="baby-sleep" title="Sleep">{{ icon("sleep") }}<span class="sr-only">Sleep</span> {{ fmt_duration(log.sleep_total) }}</li>
+    <li class="baby-diaper" title="Diapers">{{ icon("diaper") }}<span class="sr-only">Diapers</span> {{ log.diapers }}</li>
+    {% if log.asleep_since %}
+    <li class="baby-sleep asleep">Asleep since {{ log.asleep_since.strftime("%H:%M") }}{% if log.asleep_since.date() != day %} ({{ log.asleep_since.strftime("%a") }}){% endif %}</li>
+    {% endif %}
   </ul>
-  {% if log.asleep_since %}
-  <p class="asleep">Asleep since {{ log.asleep_since.strftime("%H:%M") }}{% if log.asleep_since.date() != day %} ({{ log.asleep_since.strftime("%a") }}){% endif %}</p>
-  {% endif %}
 
-  <form method="post" action="baby-log" class="baby-add">
+  <form method="post" action="baby-log" class="entry-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="id" value="{{ baby.id }}">
     <input type="hidden" name="day" value="{{ day.isoformat() }}">
-    <fieldset class="baby-kinds">
-      <legend>Add to the log</legend>
-      <div class="pills">
-        {% for value, label in kinds.items() %}
-        <label class="pill"><input type="radio" name="kind" value="{{ value }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>
-        {% endfor %}
-      </div>
-      <div class="when when-milk">
-        <div class="pills">
-          {% for value, label in milk_types.items() %}
-          <label class="pill"><input type="radio" name="milk" value="{{ value }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>
-          {% endfor %}
-        </div>
-        <label>Amount (ml)
-          <input type="number" name="ml" min="1" max="1000" step="1" inputmode="numeric" placeholder="optional"></label>
-      </div>
-      <div class="when when-food row">
-        <label class="grow">Food <input name="food" list="food-names" maxlength="60" autocomplete="off"
-               placeholder="e.g. Banana"></label>
-        <label>Amount (g)
-          <input type="number" name="grams" min="1" max="2000" step="1" inputmode="numeric" placeholder="optional"></label>
-      </div>
-      <div class="when when-diaper pills">
-        {% for value, label in diaper_types.items() %}
-        <label class="pill"><input type="radio" name="diaper" value="{{ value }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>
-        {% endfor %}
-      </div>
-      <div class="row">
-        <label>Time
-          <select name="time">
-            {% for t in times %}<option{% if t == default_time %} selected{% endif %}>{{ t }}</option>{% endfor %}
-          </select>
-        </label>
-        <button type="submit">Add</button>
-      </div>
-    </fieldset>
+    {{ entry_fields(none, default_time) }}
   </form>
 
   {% if not log.events %}
   <p class="empty">Nothing logged on this day yet.</p>
   {% else %}
-  <ul class="items baby-events">
+  <ul class="entries">
     {% for e in log.events %}
-    <li class="item baby-{{ e.kind }}">
-      <span class="event-time">{{ e.time }}</span>
-      <div class="item-main">
-        <strong>{{ e.title }}</strong>
-        {% set details = [] %}
-        {% if e.amount %}{% set _ = details.append(e.amount) %}{% endif %}
-        {% if e.id in log.slept_before %}{% set _ = details.append("slept " ~ fmt_duration(log.slept_before[e.id])) %}{% endif %}
-        {% if e.logged_by %}{% set _ = details.append(e.logged_by) %}{% endif %}
-        {% if details %}<span class="meta">{{ details|join(" · ") }}</span>{% endif %}
-      </div>
-      <form method="post" action="baby-log-delete">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="id" value="{{ baby.id }}">
-        <input type="hidden" name="day" value="{{ day.isoformat() }}">
-        <input type="hidden" name="event" value="{{ e.id }}">
-        <button class="quiet" aria-label="Remove {{ e.title }} at {{ e.time }}"
-                onclick="return confirm('Remove this entry?')">✕</button>
-      </form>
+    {% set details = [] %}
+    {% if e.amount %}{% set _ = details.append(e.amount) %}{% endif %}
+    {% if e.kind == "sleep" %}
+      {% set _ = details.append(fmt_duration(e.end - e.at) if e.end else "still asleep") %}
+      {% if e.day != day %}{% set _ = details.append("from " ~ e.day.strftime("%a")) %}{% endif %}
+    {% endif %}
+    <li class="entry baby-{{ e.kind }}">
+      <span class="entry-icon" title="{{ entry_kinds[e.kind] }}">{{ icon(e.kind) }}</span>
+      <span class="event-time">{{ e.time }}{% if e.kind == "sleep" %}–{{ e.until or "…" }}{% endif %}</span>
+      <span class="entry-text"><strong>{{ e.title }}</strong>{% if details %} <span class="meta">{{ details|join(" · ") }}</span>{% endif %}</span>
+      <details class="entry-edit">
+        <summary aria-label="Edit {{ e.title }} at {{ e.time }}">⋯</summary>
+        <form method="post" action="baby-log-edit" class="entry-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="id" value="{{ baby.id }}">
+          <input type="hidden" name="day" value="{{ day.isoformat() }}">
+          <input type="hidden" name="event" value="{{ e.id }}">
+          {{ entry_fields(e, e.time) }}
+        </form>
+        <form method="post" action="baby-log-delete" class="entry-remove">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="id" value="{{ baby.id }}">
+          <input type="hidden" name="day" value="{{ day.isoformat() }}">
+          <input type="hidden" name="event" value="{{ e.id }}">
+          {% if e.logged_by %}<span class="meta">Logged by {{ e.logged_by }}</span>{% endif %}
+          <button class="danger small" onclick="return confirm('Remove this entry?')">Remove</button>
+        </form>
+      </details>
     </li>
     {% endfor %}
   </ul>

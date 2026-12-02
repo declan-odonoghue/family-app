@@ -60,9 +60,12 @@ def test_tiles_summarise_tasks_and_shopping(c):
     assert 'tile-summary alert">2 to do' in page
 
 
-def test_brand_links_home_and_nav_has_sections(c):
+def test_brand_links_home_and_header_has_no_menu(c):
     page = c.get("month").text
     assert '<a class="brand" href="./">' in page
-    for href in ("month", "shopping", "meals", "recipes", "baby"):
-        assert f'<a href="{href}">' in page
+    header = re.search(r"<header>.*?</header>", page, re.S).group(0)
+    assert "<nav" not in header  # sections are reached from the home page tiles
+    home = c.get("/").text
+    for href in ("month", "shopping", "meals", "recipes", "babies"):  # no baby yet
+        assert f'href="{href}">' in home
     assert 'href="tasks"' in page  # "All tasks" button on the to-do page

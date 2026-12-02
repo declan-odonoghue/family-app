@@ -22,7 +22,8 @@ put in the app options.
 
 After logging in you land on the home page: one tile per part of the app, each
 with a short summary (what is due this month, how many items are on the shopping
-list, what's for dinner tonight). The **Family app** name in the top-left always brings you back here.
+list, what's for dinner tonight). Tap a tile to open that part of the app; the
+**Family app** name in the top-left always brings you back here.
 
 ## Light and dark mode
 
@@ -91,26 +92,33 @@ For now a recipe is just a name; ingredients and steps come later.
 
 ## Baby log
 
-**Baby** opens the log for one day. The first time, it asks you to add your
+The **Baby log** tile opens the log for one day. The first time, it asks you to add your
 baby: a name and date of birth. The baby's age is shown next to their name (and
 under **Babies**, where you can add more babies, fix a name or date of birth with
 ⋯, or remove a baby with everything logged for them). With more than one baby,
 switch between them at the top.
 
-To log something, pick what happened and a time (in steps of 15 minutes; it
-starts at the current time) and press **Add**:
+To log something, tap the icon for what happened, pick a time (in steps of 15
+minutes; it starts at the current time), fill in the details and press **Add**:
 
-| Entry | Details |
-|---|---|
-| Milk | Formula (the default) or breast milk; ml is optional |
-| Food | What the baby ate, e.g. "Banana"; grams are optional. Earlier foods are suggested |
-| Fell asleep / Woke up | Each wake-up shows how long the sleep was, also across midnight |
-| Diaper | Wet, dirty, or wet and dirty |
+| Icon | Entry | Details |
+|---|---|---|
+| Bottle | Milk | Formula (the default) or breast milk; ml is optional |
+| Spoon | Food | What the baby ate, e.g. "Banana"; grams are optional. Earlier foods are suggested |
+| Sleeping face | Sleep | Starts a sleep. Set "Woke at" to log a sleep that is already over |
+| Awake face | Woke up | Ends the sleep that is still going, at the time you pick |
+| Diaper | Diaper | Wet, dirty, or both |
 
-The top of the day shows how many feeds and diapers there were, ml and grams,
-and total sleep on that day. **At daycare** marks the day as a daycare day; tap
-it again to undo. Use ‹ and › to look at other days; ✕ removes a wrong entry
-(add it again with the right time).
+A sleep is one entry showing when it started and ended and how long it was, for
+example "13:00–14:30 · 1h 30m", or "still asleep" until it is ended. A night's
+sleep shows on the evening it started and on the next morning.
+
+The row of icons above shows the day so far: feeds and ml, food and grams,
+total sleep, and diapers. **Daycare** marks the day as a daycare day; tap it
+again to undo. Use ‹ and › to look at other days.
+
+Tap ⋯ on an entry to change its time, what happened or its details (**Save**),
+or to remove it. It also shows who logged it.
 
 ## Options
 

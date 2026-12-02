@@ -44,8 +44,8 @@ def test_needs_login(set_up_client):
     assert r.headers["location"] == "login"
 
 
-def test_nav_has_shopping(c):
-    assert '<a href="shopping">Shopping</a>' in c.get("/").text
+def test_home_links_to_shopping(c):
+    assert '<a class="tile tile-cart" href="shopping">' in c.get("/").text
 
 
 def test_add_tick_untick_clear(c):

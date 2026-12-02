@@ -7,8 +7,7 @@ body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
 a { color: var(--accent); }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
          padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
-header nav { display: flex; gap: 1rem; margin-right: auto; }
-.brand { font-weight: 600; text-decoration: none; color: inherit; }
+.brand { font-weight: 600; text-decoration: none; color: inherit; margin-right: auto; }
 main { max-width: 44rem; margin: 0 auto; padding: 1rem; }
 h1 { margin: .25rem 0; }
 h2 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
@@ -109,10 +108,8 @@ a.tile:hover, a.tile:focus-visible { background: color-mix(in srgb, var(--tile) 
 .tile-baby { --tile: #6b46c1; }
 
 /* Theme switch in the header. */
-.theme-switch { margin-left: auto; }
 .icon-button { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .6rem; }
 .icon-button .icon { width: 1.2rem; height: 1.2rem; }
-header nav ~ .theme-switch { margin-left: 0; }  /* logged in: nav already pushes it right */
 @media (max-width: 30rem) { .theme-label { display: none; } }
 
 /* Meal planner: one row per day. */
@@ -135,42 +132,83 @@ header nav ~ .theme-switch { margin-left: 0; }  /* logged in: nav already pushes
 .item .edit[open] { flex: 1 1 100%; display: grid; gap: .5rem; }
 .item .edit .row input { flex: 1; min-width: 0; }
 
-/* Baby log. */
-.daycare { margin: 0 0 .75rem; }
-.toggle { display: inline-flex; align-items: center; gap: .6rem; background: transparent; color: inherit;
-          border-color: var(--line); padding: .5rem .9rem; }
+/* Baby log: kept compact so the day's entries are on screen on a phone. */
+.button.small { padding: .2rem .65rem; font-size: .9rem; }
+.baby-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.baby-head h1 { font-size: 1.35rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.baby-head .age { font-size: .85rem; font-weight: 400; opacity: .7; }
+.day-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+           gap: .4rem; margin: .5rem 0; }
+.day-nav { display: flex; align-items: center; gap: .4rem; }
+.day-nav .button { font-size: 1.05rem; padding: .1rem .7rem; }
+.day-name { font-weight: 600; min-width: 5.5rem; text-align: center; }
+.toggle { display: inline-flex; align-items: center; gap: .45rem; background: transparent; color: inherit;
+          border-color: var(--line); padding: .25rem .65rem; font-size: .9rem; }
 .toggle[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.toggle .box { width: 1.3rem; height: 1.3rem; border: 2px solid var(--accent); border-radius: .3rem;
-               display: grid; place-items: center; color: white; font-size: .85rem; }
+.toggle .box { width: 1.1rem; height: 1.1rem; border: 2px solid var(--accent); border-radius: .25rem;
+               display: grid; place-items: center; color: white; font-size: .75rem; }
 .toggle .box.checked { background: var(--accent); }
-.baby-summary { list-style: none; padding: 0; margin: 0 0 .75rem; display: flex; flex-wrap: wrap; gap: .4rem; }
-.baby-summary li { padding: .25rem .7rem; border-radius: 1rem; font-size: .9rem;
-                   background: color-mix(in srgb, var(--kind, var(--accent)) 12%, transparent); }
-.asleep { margin: 0 0 .75rem; font-weight: 600; color: var(--kind); }
-.baby-add { margin-bottom: 1rem; }
-.baby-kinds { gap: .75rem; }
+.baby-summary { list-style: none; padding: 0; margin: 0 0 .5rem; display: flex; flex-wrap: wrap; gap: .3rem; }
+.baby-summary li { display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .55rem .1rem .4rem;
+                   border-radius: 1rem; font-size: .85rem;
+                   background: color-mix(in srgb, var(--kind, var(--accent)) 14%, transparent); }
+.baby-summary .icon { width: 1.05rem; height: 1.05rem; color: var(--kind); }
+.baby-summary .asleep { font-weight: 600; padding-left: .55rem; }
+
+/* Entry form: row 1 = kind icons + time, row 2 = details + button. */
+.entry-form { margin-bottom: .6rem; }
+.baby-kinds { display: grid; gap: .4rem; margin: 0; padding: .5rem; }
+.kind-row { display: flex; align-items: center; gap: .3rem; }
+.kind-pick { display: grid; place-items: center; flex: 1 1 0; max-width: 3.2rem; height: 2.5rem;
+             border: 1px solid var(--line); border-radius: .5rem; cursor: pointer; color: var(--kind); }
+.kind-pick .icon { width: 1.6rem; height: 1.6rem; }
+.kind-pick:has(input:checked) { border-color: var(--kind); border-width: 2px;
+                                background: color-mix(in srgb, var(--kind) 16%, transparent); }
+.time-pick { margin-left: auto; }
+.time-pick select { padding: .35rem .3rem; }
+.detail-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.detail-row > button { margin-left: auto; }
+.baby-kinds .when { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: 0; }
+.baby-kinds .when-food { flex: 1 1 10rem; }
+.baby-kinds .grow { flex: 1 1 6rem; }
+.baby-kinds .grow input { width: 100%; min-width: 0; }
+.baby-kinds .amount input { width: 4.2rem; }
+.baby-kinds .when-sleep label { display: flex; align-items: center; gap: .4rem; }
+.baby-kinds input, .baby-kinds select { padding: .35rem .4rem; }
 .pills { display: flex; flex-wrap: wrap; gap: .4rem; }
-.pill { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .75rem; border-radius: 1.2rem;
-        border: 1px solid var(--line); cursor: pointer; }
+.pill { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .65rem; border-radius: 1.2rem;
+        border: 1px solid var(--line); cursor: pointer; font-size: .95rem; }
 .pill:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
-.baby-kinds .when { display: grid; gap: .5rem; }
-.baby-kinds .when.row { display: flex; }
-.baby-kinds .grow { flex: 1 1 12rem; }
-.baby-kinds .grow input { width: 100%; }
 @supports selector(:has(*)) {
-  .pill input { position: absolute; opacity: 0; pointer-events: none; }
-  .baby-kinds .when, .baby-kinds .when.row { display: none; }
+  .pill input, .kind-pick input { position: absolute; opacity: 0; pointer-events: none; }
+  .baby-kinds .when { display: none; }
   .baby-kinds:has([name=kind][value=milk]:checked) .when-milk,
-  .baby-kinds:has([name=kind][value=diaper]:checked) .when-diaper { display: grid; }
-  .baby-kinds:has([name=kind][value=food]:checked) .when-food { display: flex; }
-  .baby-kinds .when-diaper.pills { display: none; }
-  .baby-kinds:has([name=kind][value=diaper]:checked) .when-diaper.pills { display: flex; }
+  .baby-kinds:has([name=kind][value=food]:checked) .when-food,
+  .baby-kinds:has([name=kind][value=diaper]:checked) .when-diaper,
+  .baby-kinds:has([name=kind][value=sleep]:checked) .when-sleep,
+  .baby-kinds:has([name=kind][value=wake]:checked) .when-wake { display: flex; }
 }
-.pill:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.baby-events .item { border-left: 4px solid var(--kind); padding-left: .8rem; }
-.event-time { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 3.2rem; }
+.pill:has(input:focus-visible), .kind-pick:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The day's entries: one line each; ⋯ opens the edit form below. */
+.entries { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
+.entry { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .55rem; padding: .3rem .4rem .3rem .5rem;
+         border: 1px solid var(--line); border-left: 4px solid var(--kind); border-radius: .5rem; }
+.entry-icon { display: grid; color: var(--kind); }
+.entry-icon .icon { width: 1.4rem; height: 1.4rem; }
+.event-time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.entry-text { flex: 1 1 8rem; min-width: 0; line-height: 1.3; }
+.entry-text .meta { font-size: .85rem; opacity: .75; }
+.entry-edit summary { cursor: pointer; list-style: none; font-size: 1.2rem; padding: 0 .4rem; }
+.entry-edit summary::-webkit-details-marker { display: none; }
+.entry-edit[open] { flex: 1 1 100%; display: grid; gap: .4rem; padding-bottom: .2rem; }
+.entry { position: relative; }
+.entry-edit[open] summary { position: absolute; top: .3rem; right: .4rem; }
+.entry-edit .entry-form { margin: 0; }
+.entry-remove { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.entry-remove .meta { font-size: .85rem; opacity: .75; }
+button.small { padding: .2rem .65rem; font-size: .9rem; }
 .baby-milk { --kind: #2b6cb0; }
 .baby-food { --kind: #c05621; }
 .baby-sleep, .baby-wake { --kind: #6b46c1; }
 .baby-diaper { --kind: #2f855a; }
-.asleep { --kind: #6b46c1; }
