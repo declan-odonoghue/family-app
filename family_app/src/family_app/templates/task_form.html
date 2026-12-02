@@ -11,7 +11,7 @@
     <input name="area" value="{{ values.area }}" maxlength="50"></label>
   <label>Owner
     <select name="owner">
-      <option value="" {% if not values.owner %}selected{% endif %}>Either of us</option>
+      <option value="" {% if not values.owner %}selected{% endif %}></option>
       {% for u in users %}
       <option value="{{ u.id }}" {% if values.owner == u.id|string %}selected{% endif %}>{{ u.username }}</option>
       {% endfor %}

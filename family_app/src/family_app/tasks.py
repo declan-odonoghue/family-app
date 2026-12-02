@@ -286,6 +286,7 @@ class Item:
     title: str
     notes: str
     area: str
+    kind: str
     schedule: str
     due_start: date | None
     due_end: date | None
@@ -334,6 +335,7 @@ def _item(row: sqlite3.Row, today: date) -> Item:
         title=row["title"],
         notes=row["notes"],
         area=row["area"],
+        kind=row["kind"],
         schedule=schedule_of(row).describe(),
         due_start=_d(row["due_start"]),
         due_end=due_end,

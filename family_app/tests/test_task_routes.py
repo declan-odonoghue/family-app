@@ -195,3 +195,49 @@ def test_no_absolute_links_on_task_pages(c):
     for path in ("/", "month", "tasks", "task-new"):
         html = c.get(path).text
         assert not re.search(r'(href|action|src)="/', html), path
+
+
+def test_new_task_defaults_to_just_once(c):
+    form = c.get("task-new").text
+    assert re.search(r'value="once" checked', form)
+    assert not re.search(r'value="interval" checked', form)
+
+
+def test_month_separates_just_once_from_repeating(c):
+    add_task(c, title="Fix gate", kind="once")
+    add_task(c, title="Fertilise lawn", kind="months", months=["3"])
+    month = c.get("month").text
+    repeating, once = month.index(">Repeating <"), month.index(">Just once <")
+    lawn, gate = month.index("<strong>Fertilise lawn<"), month.index("<strong>Fix gate<")
+    assert repeating < lawn < once < gate
+
+
+def test_month_tiles_are_compact(c):
+    add_task(c, title="Fix gate", kind="once", owner="2", notes="Hinge is loose")
+    add_task(c, title="Sweep", kind="once")
+    month = c.get("month").text
+    # Notes sit inside the collapsed details; the owner shows as a tint, not as text.
+    assert re.search(
+        r"<details class=\"task-main\">(?:(?!</details>).)*Hinge is loose", month, re.S
+    )
+    assert 'class="item task-item owner-2 ' in month and 'class="item task-item owner-0 ' in month
+    assert "Either of us" not in month and "Either of us" not in c.get("tasks").text
+    assert '<option value="" selected></option>' in month
+    for label in ("Start", "Done", "Skip", "Delete task"):
+        assert f'aria-label="{label}"' in month
+
+
+def test_delete_from_month_returns_to_month(c):
+    add_task(c, title="Fix gate", kind="once")
+    month = c.get("month?owner=me").text
+    task_id = re.search(
+        r'action="task-delete"[^>]*>\s*<input[^>]*>\s*<input[^>]*value="(\d+)"', month
+    )
+    r = c.post(
+        "task-delete",
+        data={"csrf": csrf_from(month), "id": task_id.group(1), "back": "month?owner=me"},
+        follow_redirects=False,
+    )
+    assert r.headers["location"] == "month?owner=me"
+    month = c.get("month").text
+    assert "Deleted “Fix gate”" in month and "<strong>Fix gate</strong>" not in month

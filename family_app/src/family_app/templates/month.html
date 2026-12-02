@@ -3,6 +3,58 @@
 {# Messages are shown inside #month so in-place updates show them too. #}
 {% block messages %}{% endblock %}
 {% block content %}
+{% from "_task_icons.html" import icon %}
+{# One open to-do: tap the title to see the details. The tile colour shows whose
+   it is (owner-0 = either of us). #}
+{% macro open_item(item) %}
+    <li class="item task-item owner-{{ owner_slots.get(item.owner_id, 0) }} status-{{ item.status }}{% if item.overdue %} overdue{% endif %}">
+      <details class="task-main">
+        <summary>
+          <strong>{{ item.title }}</strong>
+          {% if item.overdue %}<span class="badge warn">Overdue</span>{% endif %}
+          {% if item.status == "in_progress" %}<span class="badge">In progress</span>{% endif %}
+          <span class="meta">{{ item.due_label }}</span>
+        </summary>
+        <span class="meta">{{ item.schedule }}{% if item.area %} · {{ item.area }}{% endif %}
+          · <a href="task-edit?id={{ item.task_id }}" hx-boost="false">Edit task</a></span>
+        {% if item.notes %}<span class="notes">{{ item.notes }}</span>{% endif %}
+      </details>
+      <div class="task-controls">
+        <form method="post" action="item" class="owner">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="id" value="{{ item.id }}">
+          <input type="hidden" name="action" value="owner">
+          <input type="hidden" name="back" value="{{ back }}">
+          <label class="sr-only" for="owner-{{ item.id }}">Owner</label>
+          <select id="owner-{{ item.id }}" name="owner" onchange="this.form.requestSubmit()">
+            <option value="" {% if item.owner_id is none %}selected{% endif %}></option>
+            {% for u in users %}
+            <option value="{{ u.id }}" {% if item.owner_id == u.id %}selected{% endif %}>{{ u.username }}</option>
+            {% endfor %}
+          </select>
+          <noscript><button type="submit" class="quiet">Set</button></noscript>
+        </form>
+        <form method="post" action="item" class="actions">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="id" value="{{ item.id }}">
+          <input type="hidden" name="back" value="{{ back }}">
+          {% if item.status == "todo" %}
+          <button name="action" value="start" class="icon-only quiet" title="Start" aria-label="Start">{{ icon("start") }}</button>
+          {% endif %}
+          <button name="action" value="done" class="icon-only" title="Done" aria-label="Done">{{ icon("done") }}</button>
+          <button name="action" value="skip" class="icon-only quiet" title="Skip: not needed this time" aria-label="Skip">{{ icon("skip") }}</button>
+        </form>
+        <form method="post" action="task-delete" class="actions"
+              data-confirm="Delete “{{ item.title }}”{% if item.kind != 'once' %} and its history{% endif %}? This cannot be undone.">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="id" value="{{ item.task_id }}">
+          <input type="hidden" name="back" value="{{ back }}">
+          <button class="icon-only quiet danger-quiet" title="Delete task" aria-label="Delete task"
+                  onclick="return confirm(this.form.dataset.confirm)">{{ icon("delete") }}</button>
+        </form>
+      </div>
+    </li>
+{% endmacro %}
 {# With HTMX loaded, the forms below update this section in place; without it they
    are ordinary forms that reload the page. #}
 {# hx-push-url="false": in-place updates must not add browser history entries,
@@ -10,11 +62,11 @@
 <section id="month" hx-boost="true" hx-target="#month" hx-select="#month" hx-swap="outerHTML"
          hx-push-url="false">
   {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
-  <div class="title-row">
+  <div class="title-row month-head">
     <h1>{{ today.strftime("%B %Y") }}</h1>
-    <div class="row">
-      <a class="button quiet" href="tasks" hx-boost="false">All tasks</a>
-      <a class="button" href="task-new" hx-boost="false">Add task</a>
+    <div class="inline">
+      <a class="button small quiet" href="tasks" hx-boost="false">All tasks</a>
+      <a class="button small" href="task-new" hx-boost="false">Add task</a>
     </div>
   </div>
 
@@ -35,54 +87,22 @@
     {% endif %}
   {% endif %}
 
-  {% if open_items %}
-  <h2>To do <span class="count">{{ open_items|length }}</span></h2>
-  <ul class="items">
-    {% for item in open_items %}
-    <li class="item status-{{ item.status }}{% if item.overdue %} overdue{% endif %}">
-      <div class="item-main">
-        <strong>{{ item.title }}</strong>
-        <span class="meta">
-          {% if item.overdue %}<span class="badge warn">Overdue</span>{% endif %}
-          {% if item.status == "in_progress" %}<span class="badge">In progress</span>{% endif %}
-          {{ item.due_label }} · {{ item.schedule }}{% if item.area %} · {{ item.area }}{% endif %}
-        </span>
-        {% if item.notes %}<span class="notes">{{ item.notes }}</span>{% endif %}
-      </div>
-      <form method="post" action="item" class="owner">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="id" value="{{ item.id }}">
-        <input type="hidden" name="action" value="owner">
-        <input type="hidden" name="back" value="{{ back }}">
-        <label class="sr-only" for="owner-{{ item.id }}">Owner</label>
-        <select id="owner-{{ item.id }}" name="owner" onchange="this.form.requestSubmit()">
-          <option value="" {% if item.owner_id is none %}selected{% endif %}>Either of us</option>
-          {% for u in users %}
-          <option value="{{ u.id }}" {% if item.owner_id == u.id %}selected{% endif %}>{{ u.username }}</option>
-          {% endfor %}
-        </select>
-        <noscript><button type="submit" class="quiet">Set</button></noscript>
-      </form>
-      <form method="post" action="item" class="actions">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="id" value="{{ item.id }}">
-        <input type="hidden" name="back" value="{{ back }}">
-        {% if item.status == "todo" %}
-        <button name="action" value="start" class="quiet">Start</button>
-        {% endif %}
-        <button name="action" value="done">Done</button>
-        <button name="action" value="skip" class="quiet" title="Not needed this time">Skip</button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
+  {% set once_items = open_items|selectattr("kind", "equalto", "once")|list %}
+  {% set repeat_items = open_items|rejectattr("kind", "equalto", "once")|list %}
+  {% if repeat_items %}
+  <h2>Repeating <span class="count">{{ repeat_items|length }}</span></h2>
+  <ul class="items">{% for item in repeat_items %}{{ open_item(item) }}{% endfor %}</ul>
+  {% endif %}
+  {% if once_items %}
+  <h2>Just once <span class="count">{{ once_items|length }}</span></h2>
+  <ul class="items">{% for item in once_items %}{{ open_item(item) }}{% endfor %}</ul>
   {% endif %}
 
   {% if closed_items %}
   <h2>Done this month <span class="count">{{ closed_items|length }}</span></h2>
   <ul class="items closed">
     {% for item in closed_items %}
-    <li class="item status-{{ item.status }}">
+    <li class="item task-item owner-{{ owner_slots.get(item.owner_id, 0) }} status-{{ item.status }}">
       <div class="item-main">
         <strong>{{ item.title }}</strong>
         <span class="meta">
@@ -94,7 +114,7 @@
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="id" value="{{ item.id }}">
         <input type="hidden" name="back" value="{{ back }}">
-        <button name="action" value="reopen" class="quiet">Undo</button>
+        <button name="action" value="reopen" class="icon-only quiet" title="Undo" aria-label="Undo">{{ icon("undo") }}</button>
       </form>
     </li>
     {% endfor %}

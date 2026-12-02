@@ -48,6 +48,10 @@ def register(
     def users() -> list[sqlite3.Row]:
         return conn.execute("SELECT id, username FROM users ORDER BY id").fetchall()
 
+    def owner_slots(all_users: list[sqlite3.Row]) -> dict[int, int]:
+        """Owner id -> 1 or 2 (order of sign-up), for the owner colour of a tile."""
+        return {u["id"]: i for i, u in enumerate(all_users, start=1)}
+
     def login_needed() -> Response:
         return redirect("setup" if auth.user_count(conn) == 0 else "login")
 
@@ -71,6 +75,7 @@ def register(
             "month.html",
             user=user,
             users=all_users,
+            owner_slots=owner_slots(all_users),
             partner=partner,
             owner=owner,
             back="month" if owner == "all" else f"month?owner={owner}",
@@ -116,6 +121,7 @@ def register(
             request,
             "tasks.html",
             user=user,
+            owner_slots=owner_slots(users()),
             tasks=[(r, tasks.schedule_of(r).describe()) for r in rows],
             archived=[(r, tasks.schedule_of(r).describe()) for r in archived],
         )
@@ -148,7 +154,7 @@ def register(
             "notes": "",
             "area": "",
             "owner": "",
-            "kind": "interval",
+            "kind": "once",
             "months": [],
             "dates": "",
             "every": 1,
@@ -306,7 +312,7 @@ def register(
                 with db.transaction(conn):
                     fn(row["id"])
                 flash(request, message.format(title=row["title"]))
-            return redirect("tasks")
+            return redirect(_back(form, "tasks"))
 
         handler.__name__ = name.replace("-", "_")
 

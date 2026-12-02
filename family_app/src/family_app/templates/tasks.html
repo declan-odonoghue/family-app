@@ -9,24 +9,30 @@
   </div>
 </div>
 
-{% if not tasks %}
-<p class="empty">No tasks yet.</p>
-{% else %}
+{% macro task_rows(rows) %}
 <ul class="items">
-  {% for t, schedule in tasks %}
-  <li class="item">
+  {% for t, schedule in rows %}
+  <li class="item task-item owner-{{ owner_slots.get(t.owner_id, 0) }}">
     <div class="item-main">
       <strong><a href="task-edit?id={{ t.id }}">{{ t.title }}</a></strong>
-      <span class="meta">{{ schedule }} · {{ t.owner_name or "Either of us" }}{% if t.area %} · {{ t.area }}{% endif %}</span>
-      <span class="meta">
-        {%- if t.last_done_on %}Last done {{ t.last_done_on|day }}{% if t.last_done_by %} by {{ t.last_done_by }}{% endif %}
-        {%- else %}Not done yet{% endif -%}
+      <span class="meta">{{ schedule }}{% if t.owner_name %} · {{ t.owner_name }}{% endif %}{% if t.area %} · {{ t.area }}{% endif %}
+        · {% if t.last_done_on %}last done {{ t.last_done_on|day }}{% if t.last_done_by %} by {{ t.last_done_by }}{% endif %}
+        {%- else %}not done yet{% endif -%}
       </span>
     </div>
-    <a class="button quiet" href="task-edit?id={{ t.id }}">Edit</a>
+    <a class="button small quiet" href="task-edit?id={{ t.id }}">Edit</a>
   </li>
   {% endfor %}
 </ul>
+{% endmacro %}
+
+{% if not tasks %}
+<p class="empty">No tasks yet.</p>
+{% else %}
+{% set repeating = tasks|rejectattr("0.kind", "equalto", "once")|list %}
+{% set once = tasks|selectattr("0.kind", "equalto", "once")|list %}
+{% if repeating %}<h2>Repeating <span class="count">{{ repeating|length }}</span></h2>{{ task_rows(repeating) }}{% endif %}
+{% if once %}<h2>Just once <span class="count">{{ once|length }}</span></h2>{{ task_rows(once) }}{% endif %}
 {% endif %}
 
 {% if archived %}
