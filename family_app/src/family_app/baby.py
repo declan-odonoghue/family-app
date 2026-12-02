@@ -1,0 +1,466 @@
+"""Baby log: babies, what happened during their day, and daycare days.
+
+Rules:
+- A baby has a unique name (case-insensitive) and a date of birth, which gives
+  their age on any day.
+- Each entry is one moment on a 15-minute grid: milk (formula by default, or
+  breast milk, optionally with ml), food (what and optionally how many grams),
+  fell asleep, woke up, or a diaper change (wet, dirty or both).
+- Sleep is logged as separate "fell asleep" and "woke up" entries. Each wake-up
+  is paired with the sleep before it, also across midnight, to show how long
+  the baby slept.
+- A day is either a daycare day or not (not, unless set).
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+
+MAX_NAME = 60
+MAX_FOOD = 60
+MAX_ML = 1000
+MAX_GRAMS = 2000
+STEP = 15  # minutes
+
+KINDS = {
+    "milk": "Milk",
+    "food": "Food",
+    "sleep": "Fell asleep",
+    "wake": "Woke up",
+    "diaper": "Diaper",
+}
+MILK = {"formula": "Formula", "breast": "Breast milk"}  # first = default
+DIAPERS = {"wet": "Wet", "dirty": "Dirty", "both": "Wet and dirty"}  # first = default
+
+
+class BabyError(ValueError):
+    pass
+
+
+def _plural(n: int, one: str) -> str:
+    return f"{n} {one}{'' if n == 1 else 's'}"
+
+
+# ---- times on the 15-minute grid ----------------------------------------------------
+
+
+def fmt_minute(minute: int) -> str:
+    return f"{minute // 60:02d}:{minute % 60:02d}"
+
+
+def parse_minute(value: str) -> int:
+    """ "HH:MM" on the 15-minute grid -> minutes after midnight."""
+    try:
+        hours, minutes = value.split(":")
+        minute = int(hours) * 60 + int(minutes)
+    except ValueError:
+        raise BabyError("Pick a time.") from None
+    if not 0 <= minute < 24 * 60 or minute % STEP:
+        raise BabyError("Pick a time.")
+    return minute
+
+
+def round_down(t: time) -> int:
+    """A clock time -> the 15-minute slot it falls in."""
+    return (t.hour * 60 + t.minute) // STEP * STEP
+
+
+def time_options() -> list[str]:
+    return [fmt_minute(m) for m in range(0, 24 * 60, STEP)]
+
+
+def fmt_duration(delta: timedelta) -> str:
+    minutes = int(delta.total_seconds()) // 60
+    hours, minutes = divmod(minutes, 60)
+    if hours and minutes:
+        return f"{hours}h {minutes:02d}m"
+    return f"{hours}h" if hours else f"{minutes}m"
+
+
+# ---- age ----------------------------------------------------------------------------
+
+
+def _add_months(d: date, months: int) -> date:
+    y, m = divmod(d.month - 1 + months, 12)
+    year, month = d.year + y, m + 1
+    for day in (d.day, 30, 29, 28):  # clamp to the end of shorter months
+        try:
+            return date(year, month, day)
+        except ValueError:
+            continue
+    raise AssertionError("unreachable")
+
+
+def age(birth: date, on: date) -> str:
+    """How parents say it: days, then weeks, then months, then years and months."""
+    if on < birth:
+        return "Not born yet"
+    days = (on - birth).days
+    if days == 0:
+        return "Born today"
+    if days < 14:
+        return _plural(days, "day")
+    months = (on.year - birth.year) * 12 + on.month - birth.month
+    if _add_months(birth, months) > on:
+        months -= 1
+    if months < 2:
+        weeks, rest = divmod(days, 7)
+        return _plural(weeks, "week") + (f" {_plural(rest, 'day')}" if rest else "")
+    if months < 12:
+        rest = (on - _add_months(birth, months)).days
+        return _plural(months, "month") + (f" {_plural(rest, 'day')}" if rest else "")
+    if months < 24:
+        return _plural(months, "month")
+    years, rest = divmod(months, 12)
+    return _plural(years, "year") + (f" {_plural(rest, 'month')}" if rest else "")
+
+
+# ---- babies -------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Baby:
+    id: int
+    name: str
+    birth_date: date
+
+
+def clean_name(name: str) -> str:
+    name = " ".join(name.split())
+    if not name:
+        raise BabyError("Type the baby's name.")
+    if len(name) > MAX_NAME:
+        raise BabyError(f"Keep the name under {MAX_NAME} characters.")
+    return name
+
+
+def clean_birth_date(value: str, today: date) -> date:
+    try:
+        birth = date.fromisoformat(value)
+    except ValueError:
+        raise BabyError("Enter the date of birth.") from None
+    if birth > today:
+        raise BabyError("The date of birth can't be in the future.")
+    return birth
+
+
+def _baby(row: sqlite3.Row) -> Baby:
+    return Baby(row["id"], row["name"], date.fromisoformat(row["birth_date"]))
+
+
+def list_babies(conn: sqlite3.Connection) -> list[Baby]:
+    """Oldest first."""
+    return [
+        _baby(r)
+        for r in conn.execute("SELECT id, name, birth_date FROM babies ORDER BY birth_date, id")
+    ]
+
+
+def get_baby(conn: sqlite3.Connection, baby_id: int) -> Baby | None:
+    row = conn.execute(
+        "SELECT id, name, birth_date FROM babies WHERE id = ?", (baby_id,)
+    ).fetchone()
+    return _baby(row) if row else None
+
+
+def _check_unique(conn: sqlite3.Connection, name: str, baby_id: int | None = None) -> None:
+    clash = conn.execute(
+        "SELECT id FROM babies WHERE name = ? AND id IS NOT ?", (name, baby_id)
+    ).fetchone()
+    if clash:
+        raise BabyError(f"There is already a baby called “{name}”.")
+
+
+def add_baby(conn: sqlite3.Connection, name: str, birth: date) -> int:
+    name = clean_name(name)
+    _check_unique(conn, name)
+    cur = conn.execute(
+        "INSERT INTO babies (name, birth_date) VALUES (?, ?)", (name, birth.isoformat())
+    )
+    if cur.lastrowid is None:
+        raise RuntimeError("insert did not return an id")
+    return cur.lastrowid
+
+
+def update_baby(conn: sqlite3.Connection, baby_id: int, name: str, birth: date) -> None:
+    name = clean_name(name)
+    _check_unique(conn, name, baby_id)
+    cur = conn.execute(
+        "UPDATE babies SET name = ?, birth_date = ? WHERE id = ?",
+        (name, birth.isoformat(), baby_id),
+    )
+    if cur.rowcount == 0:
+        raise BabyError("That baby is no longer in the app.")
+
+
+def delete_baby(conn: sqlite3.Connection, baby_id: int) -> str | None:
+    """Delete a baby and everything logged for them. Returns the name, or None."""
+    row = conn.execute("SELECT name FROM babies WHERE id = ?", (baby_id,)).fetchone()
+    if row is None:
+        return None
+    conn.execute("DELETE FROM babies WHERE id = ?", (baby_id,))
+    return row["name"]
+
+
+# ---- daycare ------------------------------------------------------------------------
+
+
+def daycare_on(conn: sqlite3.Connection, baby_id: int, day: date) -> bool:
+    row = conn.execute(
+        "SELECT daycare FROM baby_days WHERE baby_id = ? AND day = ?", (baby_id, day.isoformat())
+    ).fetchone()
+    return bool(row and row["daycare"])
+
+
+def set_daycare(conn: sqlite3.Connection, baby_id: int, day: date, daycare: bool) -> None:
+    conn.execute(
+        """
+        INSERT INTO baby_days (baby_id, day, daycare) VALUES (?, ?, ?)
+        ON CONFLICT(baby_id, day) DO UPDATE SET daycare = excluded.daycare
+        """,
+        (baby_id, day.isoformat(), int(daycare)),
+    )
+
+
+# ---- entries ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Event:
+    id: int
+    day: date
+    minute: int
+    kind: str
+    milk: str | None = None
+    ml: int | None = None
+    food: str | None = None
+    grams: int | None = None
+    diaper: str | None = None
+    logged_by: str | None = None
+
+    @property
+    def at(self) -> datetime:
+        return datetime.combine(self.day, time()) + timedelta(minutes=self.minute)
+
+    @property
+    def time(self) -> str:
+        return fmt_minute(self.minute)
+
+    @property
+    def title(self) -> str:
+        if self.kind == "milk":
+            return MILK.get(self.milk or "", "Milk")
+        if self.kind == "food":
+            return self.food or "Food"
+        if self.kind == "diaper":
+            return f"Diaper: {DIAPERS.get(self.diaper or '', 'changed').lower()}"
+        return KINDS[self.kind]
+
+    @property
+    def amount(self) -> str:
+        if self.ml:
+            return f"{self.ml} ml"
+        if self.grams:
+            return f"{self.grams} g"
+        return ""
+
+
+def _positive(value: str, unit: str, limit: int) -> int | None:
+    value = value.strip()
+    if not value:
+        return None
+    try:
+        n = int(value)
+    except ValueError:
+        raise BabyError(f"Enter the amount as a whole number of {unit}.") from None
+    if not 0 < n <= limit:
+        raise BabyError(f"Enter an amount between 1 and {limit} {unit}.")
+    return n
+
+
+def add_event(
+    conn: sqlite3.Connection,
+    baby_id: int,
+    day: date,
+    minute: int,
+    kind: str,
+    *,
+    milk: str = "",
+    ml: str = "",
+    food: str = "",
+    grams: str = "",
+    diaper: str = "",
+    user_id: int | None = None,
+) -> int:
+    """Log one entry. Only the fields for `kind` are kept; the rest are ignored."""
+    if kind not in KINDS:
+        raise BabyError("Pick what happened.")
+    if minute < 0 or minute >= 24 * 60 or minute % STEP:
+        raise BabyError("Pick a time.")
+    if get_baby(conn, baby_id) is None:
+        raise BabyError("That baby is no longer in the app.")
+    values: dict[str, object] = dict.fromkeys(("milk", "ml", "food", "grams", "diaper"))
+    if kind == "milk":
+        values["milk"] = milk if milk in MILK else next(iter(MILK))
+        values["ml"] = _positive(ml, "ml", MAX_ML)
+    elif kind == "food":
+        name = " ".join(food.split())
+        if not name:
+            raise BabyError("Type what the baby ate.")
+        if len(name) > MAX_FOOD:
+            raise BabyError(f"Keep the food under {MAX_FOOD} characters.")
+        values["food"] = name[0].upper() + name[1:]
+        values["grams"] = _positive(grams, "grams", MAX_GRAMS)
+    elif kind == "diaper":
+        values["diaper"] = diaper if diaper in DIAPERS else next(iter(DIAPERS))
+    cur = conn.execute(
+        """
+        INSERT INTO baby_events
+            (baby_id, day, minute, kind, logged_by, milk, ml, food, grams, diaper)
+        VALUES (:baby_id, :day, :minute, :kind, :logged_by, :milk, :ml, :food, :grams, :diaper)
+        """,
+        {
+            "baby_id": baby_id,
+            "day": day.isoformat(),
+            "minute": minute,
+            "kind": kind,
+            "logged_by": user_id,
+            **values,
+        },
+    )
+    if cur.lastrowid is None:
+        raise RuntimeError("insert did not return an id")
+    return cur.lastrowid
+
+
+def delete_event(conn: sqlite3.Connection, event_id: int) -> bool:
+    return conn.execute("DELETE FROM baby_events WHERE id = ?", (event_id,)).rowcount > 0
+
+
+_EVENT_SELECT = """
+    SELECT e.id, e.day, e.minute, e.kind, e.milk, e.ml, e.food, e.grams, e.diaper,
+           u.username AS logged_by
+    FROM baby_events e LEFT JOIN users u ON u.id = e.logged_by
+"""
+
+
+def _event(r: sqlite3.Row) -> Event:
+    return Event(
+        id=r["id"],
+        day=date.fromisoformat(r["day"]),
+        minute=r["minute"],
+        kind=r["kind"],
+        milk=r["milk"],
+        ml=r["ml"],
+        food=r["food"],
+        grams=r["grams"],
+        diaper=r["diaper"],
+        logged_by=r["logged_by"],
+    )
+
+
+def events_between(conn: sqlite3.Connection, baby_id: int, first: date, last: date) -> list[Event]:
+    rows = conn.execute(
+        _EVENT_SELECT
+        + " WHERE e.baby_id = ? AND e.day BETWEEN ? AND ? ORDER BY e.day, e.minute, e.id",
+        (baby_id, first.isoformat(), last.isoformat()),
+    )
+    return [_event(r) for r in rows]
+
+
+def food_names(conn: sqlite3.Connection, limit: int = 100) -> list[str]:
+    """Foods logged before, most recent first, for suggestions."""
+    rows = conn.execute(
+        """
+        SELECT food FROM baby_events WHERE food IS NOT NULL
+        GROUP BY food COLLATE NOCASE ORDER BY MAX(id) DESC LIMIT ?
+        """,
+        (limit,),
+    )
+    return [r["food"] for r in rows]
+
+
+# ---- sleep --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Nap:
+    start: datetime
+    end: datetime | None  # None = still asleep (no wake-up logged yet)
+    wake_id: int | None
+
+
+def naps(events: list[Event]) -> list[Nap]:
+    """Pair each "woke up" with the "fell asleep" before it. A second "fell asleep"
+    without a wake-up in between is ignored; so is a wake-up without a sleep."""
+    out = []
+    start: datetime | None = None
+    for e in sorted(events, key=lambda e: (e.at, e.id)):
+        if e.kind == "sleep" and start is None:
+            start = e.at
+        elif e.kind == "wake" and start is not None:
+            out.append(Nap(start, e.at, e.id))
+            start = None
+    if start is not None:
+        out.append(Nap(start, None, None))
+    return out
+
+
+def sleep_within(spans: list[Nap], day: date, now: datetime) -> timedelta:
+    """Total sleep that falls on `day`. A sleep with no wake-up yet counts until
+    `now` (or the end of the day, for a day already over)."""
+    day_start = datetime.combine(day, time())
+    day_end = day_start + timedelta(days=1)
+    total = timedelta()
+    for nap in spans:
+        end = nap.end or max(nap.start, min(now, day_end))
+        overlap = min(end, day_end) - max(nap.start, day_start)
+        if overlap > timedelta():
+            total += overlap
+    return total
+
+
+# ---- one day ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DayLog:
+    events: list[Event]
+    slept_before: dict[int, timedelta]  # wake event id -> how long the sleep was
+    asleep_since: datetime | None  # set when the last sleep has no wake-up yet
+    daycare: bool
+    milk_feeds: int
+    milk_ml: int
+    food_count: int
+    food_grams: int
+    diapers: int
+    sleep_total: timedelta
+
+
+def day_log(conn: sqlite3.Connection, baby_id: int, day: date, now: datetime) -> DayLog:
+    # A night's sleep may start the evening before; the day after may hold the
+    # wake-up for a sleep that started late on this day.
+    around = events_between(conn, baby_id, day - timedelta(days=1), day + timedelta(days=1))
+    events = [e for e in around if e.day == day]
+    spans = naps([e for e in around if e.kind in ("sleep", "wake")])
+    slept_before = {
+        n.wake_id: n.end - n.start for n in spans if n.wake_id is not None and n.end is not None
+    }
+    day_end = datetime.combine(day + timedelta(days=1), time())
+    open_naps = [n for n in spans if n.end is None and n.start < day_end]
+    milk = [e for e in events if e.kind == "milk"]
+    food = [e for e in events if e.kind == "food"]
+    return DayLog(
+        events=events,
+        slept_before=slept_before,
+        asleep_since=open_naps[-1].start if open_naps else None,
+        daycare=daycare_on(conn, baby_id, day),
+        milk_feeds=len(milk),
+        milk_ml=sum(e.ml or 0 for e in milk),
+        food_count=len(food),
+        food_grams=sum(e.grams or 0 for e in food),
+        diapers=sum(1 for e in events if e.kind == "diaper"),
+        sleep_total=sleep_within(spans, day, now),
+    )

@@ -1,0 +1,166 @@
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta
+
+import pytest
+
+from family_app import baby, db
+
+
+@pytest.fixture
+def conn(tmp_path):
+    c = db.connect(tmp_path / "t.db")
+    db.migrate(c)
+    yield c
+    c.close()
+
+
+@pytest.mark.parametrize(
+    ("birth", "on", "expected"),
+    [
+        ("2026-12-02", "2026-12-02", "Born today"),
+        ("2026-12-01", "2026-12-02", "1 day"),
+        ("2026-11-20", "2026-12-02", "12 days"),
+        ("2026-11-18", "2026-12-02", "2 weeks"),
+        ("2026-10-20", "2026-12-02", "6 weeks 1 day"),
+        ("2026-10-02", "2026-12-02", "2 months"),
+        ("2026-07-20", "2026-12-02", "4 months 12 days"),
+        ("2026-01-31", "2026-03-01", "4 weeks 1 day"),
+        ("2025-08-31", "2026-02-28", "6 months"),  # end of a short month counts
+        ("2025-12-02", "2026-12-02", "12 months"),
+        ("2024-12-03", "2026-12-02", "23 months"),
+        ("2024-12-02", "2026-12-02", "2 years"),
+        ("2023-10-02", "2026-12-02", "3 years 2 months"),
+        ("2026-12-03", "2026-12-02", "Not born yet"),
+    ],
+)
+def test_age(birth, on, expected):
+    assert baby.age(date.fromisoformat(birth), date.fromisoformat(on)) == expected
+
+
+def test_time_grid():
+    assert baby.time_options()[:3] == ["00:00", "00:15", "00:30"]
+    assert len(baby.time_options()) == 96
+    assert baby.parse_minute("07:45") == 465
+    for bad in ("07:40", "24:00", "", "7", "ab:cd", "-1:00"):
+        with pytest.raises(baby.BabyError):
+            baby.parse_minute(bad)
+    assert baby.round_down(time(7, 59)) == 465
+    assert baby.fmt_duration(timedelta(minutes=45)) == "45m"
+    assert baby.fmt_duration(timedelta(hours=2)) == "2h"
+    assert baby.fmt_duration(timedelta(hours=10, minutes=5)) == "10h 05m"
+
+
+def test_babies_unique_and_cascade(conn):
+    b = baby.add_baby(conn, "  Mia  ", date(2026, 8, 1))
+    with pytest.raises(baby.BabyError, match="already a baby"):
+        baby.add_baby(conn, "mia", date(2026, 8, 1))
+    baby.update_baby(conn, b, "Mia", date(2026, 8, 2))  # same name is fine for itself
+    assert baby.get_baby(conn, b) == baby.Baby(b, "Mia", date(2026, 8, 2))
+    baby.add_event(conn, b, date(2026, 12, 2), 60, "diaper")
+    baby.set_daycare(conn, b, date(2026, 12, 2), True)
+    assert baby.delete_baby(conn, b) == "Mia"
+    assert conn.execute("SELECT COUNT(*) FROM baby_events").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM baby_days").fetchone()[0] == 0
+    assert baby.delete_baby(conn, b) is None
+
+
+def test_birth_date_checks():
+    today = date(2026, 12, 2)
+    assert baby.clean_birth_date("2026-12-02", today) == today
+    with pytest.raises(baby.BabyError, match="future"):
+        baby.clean_birth_date("2026-12-03", today)
+    with pytest.raises(baby.BabyError):
+        baby.clean_birth_date("", today)
+
+
+def test_events_keep_only_their_own_fields(conn):
+    b = baby.add_baby(conn, "Mia", date(2026, 8, 1))
+    d = date(2026, 12, 2)
+    baby.add_event(conn, b, d, 420, "milk", ml="180", food="ignored", diaper="dirty")
+    baby.add_event(conn, b, d, 480, "milk", milk="breast")
+    baby.add_event(conn, b, d, 720, "food", food="  sweet potato ", grams="40", ml="5")
+    baby.add_event(conn, b, d, 600, "diaper", diaper="bogus")
+    events = baby.events_between(conn, b, d, d)
+    assert [(e.time, e.title, e.amount) for e in events] == [
+        ("07:00", "Formula", "180 ml"),  # formula is the default
+        ("08:00", "Breast milk", ""),
+        ("10:00", "Diaper: wet", ""),
+        ("12:00", "Sweet potato", "40 g"),
+    ]
+    assert events[0].food is None and events[0].diaper is None
+    assert events[3].ml is None
+    assert baby.food_names(conn) == ["Sweet potato"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "fields", "message"),
+    [
+        ("food", {}, "Type what the baby ate."),
+        ("food", {"food": "Pear", "grams": "0"}, "between 1 and 2000"),
+        ("food", {"food": "Pear", "grams": "1.5"}, "whole number"),
+        ("milk", {"ml": "5000"}, "between 1 and 1000"),
+        ("nap", {}, "Pick what happened."),
+    ],
+)
+def test_event_validation(conn, kind, fields, message):
+    b = baby.add_baby(conn, "Mia", date(2026, 8, 1))
+    with pytest.raises(baby.BabyError, match=message):
+        baby.add_event(conn, b, date(2026, 12, 2), 0, kind, **fields)
+
+
+def test_event_for_missing_baby(conn):
+    with pytest.raises(baby.BabyError):
+        baby.add_event(conn, 99, date(2026, 12, 2), 0, "wake")
+
+
+def at(day, hhmm):
+    return datetime.combine(date.fromisoformat(day), time.fromisoformat(hhmm))
+
+
+def test_sleep_pairs_across_midnight(conn):
+    b = baby.add_baby(conn, "Mia", date(2026, 8, 1))
+    d1, d2 = date(2026, 12, 1), date(2026, 12, 2)
+    baby.add_event(conn, b, d1, 19 * 60 + 30, "sleep")
+    baby.add_event(conn, b, d2, 6 * 60 + 15, "wake")
+    baby.add_event(conn, b, d2, 6 * 60 + 30, "wake")  # stray wake-up: ignored
+    baby.add_event(conn, b, d2, 13 * 60, "sleep")
+    baby.add_event(conn, b, d2, 13 * 60 + 15, "sleep")  # double sleep: first one counts
+    baby.add_event(conn, b, d2, 14 * 60 + 30, "wake")
+    baby.add_event(conn, b, d2, 20 * 60, "sleep")
+
+    log = baby.day_log(conn, b, d2, at("2026-12-02", "21:10"))
+    wakes = [e for e in log.events if e.kind == "wake"]
+    assert log.slept_before[wakes[0].id] == timedelta(hours=10, minutes=45)
+    assert wakes[1].id not in log.slept_before
+    assert log.slept_before[wakes[2].id] == timedelta(hours=1, minutes=30)
+    # 00:00-06:15 + 13:00-14:30 + 20:00-21:10 (still asleep)
+    assert log.sleep_total == timedelta(hours=8, minutes=55)
+    assert log.asleep_since == at("2026-12-02", "20:00")
+
+    # The evening before only counts its own part of the night.
+    before = baby.day_log(conn, b, d1, at("2026-12-02", "21:10"))
+    assert before.sleep_total == timedelta(hours=4, minutes=30)
+    assert before.asleep_since is None
+
+
+def test_day_summary_and_daycare(conn):
+    b = baby.add_baby(conn, "Mia", date(2026, 8, 1))
+    d = date(2026, 12, 2)
+    baby.add_event(conn, b, d, 420, "milk", ml="150")
+    baby.add_event(conn, b, d, 600, "milk", milk="breast")
+    baby.add_event(conn, b, d, 720, "food", food="Pear", grams="30")
+    baby.add_event(conn, b, d, 730 // 15 * 15, "diaper")
+    log = baby.day_log(conn, b, d, at("2026-12-02", "18:00"))
+    assert (log.milk_feeds, log.milk_ml, log.food_count, log.food_grams, log.diapers) == (
+        2,
+        150,
+        1,
+        30,
+        1,
+    )
+    assert not log.daycare
+    baby.set_daycare(conn, b, d, True)
+    assert baby.day_log(conn, b, d, at("2026-12-02", "18:00")).daycare
+    baby.set_daycare(conn, b, d, False)
+    assert not baby.daycare_on(conn, b, d)

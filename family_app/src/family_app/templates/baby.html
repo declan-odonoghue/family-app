@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}{{ baby.name }} · Baby log · Family app{% endblock %}
+{% block messages %}{% endblock %}
+{% block content %}
+{# Logging, removing and the daycare switch update #babylog in place without
+   adding history entries; the day and baby links are real navigation and do. #}
+<section id="babylog" hx-boost="true" hx-target="#babylog" hx-select="#babylog" hx-swap="outerHTML"
+         hx-push-url="false">
+  {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
+  <div class="title-row">
+    <h1>{{ baby.name }} <span class="count">{{ age }}</span></h1>
+    <a class="button quiet" href="babies" hx-boost="false">Babies</a>
+  </div>
+
+  {% if babies|length > 1 %}
+  <nav class="filters" aria-label="Baby" hx-push-url="true">
+    {% for b in babies %}
+    <a href="baby?id={{ b.id }}&amp;day={{ day.isoformat() }}"{% if b.id == baby.id %} aria-current="page"{% endif %}>{{ b.name }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  <nav class="week-nav" aria-label="Day" hx-push-url="true">
+    <a class="button quiet" href="{{ prev_day }}" aria-label="Previous day">‹</a>
+    <span class="week-range">{{ day.strftime("%a %d %b") }}{% if is_today %} · Today{% endif %}</span>
+    <a class="button quiet" href="{{ next_day }}" aria-label="Next day">›</a>
+    {% if not is_today %}<a href="{{ today_url }}">Today</a>{% endif %}
+  </nav>
+
+  <form method="post" action="baby-daycare" class="daycare">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="id" value="{{ baby.id }}">
+    <input type="hidden" name="day" value="{{ day.isoformat() }}">
+    <input type="hidden" name="daycare" value="{{ '0' if log.daycare else '1' }}">
+    <button class="toggle" aria-pressed="{{ 'true' if log.daycare else 'false' }}">
+      <span class="box{% if log.daycare %} checked{% endif %}" aria-hidden="true">{% if log.daycare %}✓{% endif %}</span>
+      At daycare
+    </button>
+  </form>
+
+  <ul class="baby-summary" aria-label="Day summary">
+    <li class="baby-milk"><strong>Milk</strong> {{ log.milk_feeds }}×{% if log.milk_ml %} · {{ log.milk_ml }} ml{% endif %}</li>
+    <li class="baby-food"><strong>Food</strong> {{ log.food_count }}×{% if log.food_grams %} · {{ log.food_grams }} g{% endif %}</li>
+    <li class="baby-sleep"><strong>Sleep</strong> {{ fmt_duration(log.sleep_total) }}</li>
+    <li class="baby-diaper"><strong>Diapers</strong> {{ log.diapers }}</li>
+  </ul>
+  {% if log.asleep_since %}
+  <p class="asleep">Asleep since {{ log.asleep_since.strftime("%H:%M") }}{% if log.asleep_since.date() != day %} ({{ log.asleep_since.strftime("%a") }}){% endif %}</p>
+  {% endif %}
+
+  <form method="post" action="baby-log" class="baby-add">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="id" value="{{ baby.id }}">
+    <input type="hidden" name="day" value="{{ day.isoformat() }}">
+    <fieldset class="baby-kinds">
+      <legend>Add to the log</legend>
+      <div class="pills">
+        {% for value, label in kinds.items() %}
+        <label class="pill"><input type="radio" name="kind" value="{{ value }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </div>
+      <div class="when when-milk">
+        <div class="pills">
+          {% for value, label in milk_types.items() %}
+          <label class="pill"><input type="radio" name="milk" value="{{ value }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>
+          {% endfor %}
+        </div>
+        <label>Amount (ml)
+          <input type="number" name="ml" min="1" max="1000" step="1" inputmode="numeric" placeholder="optional"></label>
+      </div>
+      <div class="when when-food row">
+        <label class="grow">Food <input name="food" list="food-names" maxlength="60" autocomplete="off"
+               placeholder="e.g. Banana"></label>
+        <label>Amount (g)
+          <input type="number" name="grams" min="1" max="2000" step="1" inputmode="numeric" placeholder="optional"></label>
+      </div>
+      <div class="when when-diaper pills">
+        {% for value, label in diaper_types.items() %}
+        <label class="pill"><input type="radio" name="diaper" value="{{ value }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </div>
+      <div class="row">
+        <label>Time
+          <select name="time">
+            {% for t in times %}<option{% if t == default_time %} selected{% endif %}>{{ t }}</option>{% endfor %}
+          </select>
+        </label>
+        <button type="submit">Add</button>
+      </div>
+    </fieldset>
+  </form>
+
+  {% if not log.events %}
+  <p class="empty">Nothing logged on this day yet.</p>
+  {% else %}
+  <ul class="items baby-events">
+    {% for e in log.events %}
+    <li class="item baby-{{ e.kind }}">
+      <span class="event-time">{{ e.time }}</span>
+      <div class="item-main">
+        <strong>{{ e.title }}</strong>
+        {% set details = [] %}
+        {% if e.amount %}{% set _ = details.append(e.amount) %}{% endif %}
+        {% if e.id in log.slept_before %}{% set _ = details.append("slept " ~ fmt_duration(log.slept_before[e.id])) %}{% endif %}
+        {% if e.logged_by %}{% set _ = details.append(e.logged_by) %}{% endif %}
+        {% if details %}<span class="meta">{{ details|join(" · ") }}</span>{% endif %}
+      </div>
+      <form method="post" action="baby-log-delete">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ baby.id }}">
+        <input type="hidden" name="day" value="{{ day.isoformat() }}">
+        <input type="hidden" name="event" value="{{ e.id }}">
+        <button class="quiet" aria-label="Remove {{ e.title }} at {{ e.time }}"
+                onclick="return confirm('Remove this entry?')">✕</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+<datalist id="food-names">
+  {% for n in food_names %}<option value="{{ n }}">{% endfor %}
+</datalist>
+{% endblock %}

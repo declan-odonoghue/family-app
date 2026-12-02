@@ -54,6 +54,11 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
   - `meals.py` + `meal_routes.py`: recipe catalog (`recipes`) and dinner plan
     (`meals?week=YYYY-MM-DD`, weeks start Monday). Planning a new name creates
     the recipe.
+  - `baby.py` + `baby_routes.py`: baby log. Babies (name, date of birth, age),
+    entries per day on a 15-minute grid (`baby?id=1&day=YYYY-MM-DD`), daycare
+    days, `babies` to manage them. Sleep durations pair each wake-up with the
+    sleep before it. The current time of day comes from `app.state.clock()`
+    (tests replace it), like `app.state.today()`.
 - `family_app/src/family_app/static/htmx.min.js`: HTMX 2.0.11 (0BSD), vendored
   from the npm package `htmx.org` after checking its sha512 against the registry.
   To update: download the new tarball, verify it the same way, copy
@@ -88,8 +93,9 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
 - Route handlers are `async def`: they run one at a time on the event loop, so
   the single SQLite connection is never used from two threads. Wrap multi-step
   writes in `db.transaction(conn)`.
-- "Today" comes from `app.state.today()` (tests replace it). Don't call
-  `date.today()` in code that tests need to control.
+- "Today" comes from `app.state.today()` and the time of day from
+  `app.state.clock()` (tests replace both). Don't call `date.today()` or
+  `datetime.now()` in code that tests need to control.
 - Link static files with `{{ asset('name') }}`, never a bare `static/...` URL:
   packaged files are dated 1980, so browsers cache them for years without a
   content fingerprint in the URL. There is a test for this.
