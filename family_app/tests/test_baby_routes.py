@@ -36,7 +36,7 @@ def log(c, baby_id, kind, time="08:00", day="2026-12-02", **fields):
 def entries(page):
     """[(time, title, details)] for every entry in the day's list."""
     return re.findall(
-        r'<span class="event-time">([\d:]+)</span>\s*'
+        r'<span class="event-time">([^<]+)</span>\s*'
         r'<span class="entry-text"><strong>([^<]+)</strong>'
         r'(?: <span class="meta">([^<]*)</span>)?',
         page,
@@ -102,12 +102,17 @@ def test_log_a_day(c):
 
     page = c.get(f"baby?id={b}").text
     assert entries(page) == [
-        ("06:30", "Woke up", "slept 11h 30m"),
+        ("19:00–06:30", "Sleep", "11h 30m · from Tue"),
         ("07:00", "Formula", "180 ml"),
         ("09:00", "Breast milk", ""),
         ("12:00", "Banana", "45 g"),
         ("12:15", "Diaper: wet and dirty", ""),
-        ("13:00", "Fell asleep", ""),
+        ("13:00–…", "Sleep", "still asleep"),
+    ]
+    assert "Ends the sleep from 13:00" in page
+    # The night shows on the evening it started too, but not the 13:00 nap.
+    assert entries(c.get(f"baby?id={b}&day=2026-12-01").text) == [
+        ("19:00–06:30", "Sleep", "11h 30m")
     ]
     assert "Logged by alice_example" in page
     # Sleep: 00:00-06:30; the 13:00 nap is later than now (09:52 on the test clock)
@@ -122,6 +127,29 @@ def test_log_a_day(c):
 
     home = c.get("/").text
     assert "Mia, 4 months 12 days · 3 feeds today" in home
+
+
+def test_sleep_with_both_times_and_wake_errors(c):
+    b = add_baby(c)
+    log(c, b, "wake", time="07:00")
+    assert "There is no sleep to end." in c.get(f"baby?id={b}").text
+    assert "No sleep to end" in c.get(f"baby?id={b}").text
+    log(c, b, "sleep", time="21:00", day="2026-12-01", until="05:45")
+    page = c.get(f"baby?id={b}").text
+    assert entries(page) == [("21:00–05:45", "Sleep", "8h 45m · from Tue")]
+    assert "<option selected>05:45</option>" in page  # the edit form's end time
+    event = re.search(r'name="event" value="(\d+)"', page).group(1)
+    post(
+        c,
+        "baby-log-edit",
+        id=b,
+        day="2026-12-02",
+        event=event,
+        time="21:00",
+        kind="sleep",
+        until="",
+    )
+    assert entries(c.get(f"baby?id={b}").text) == [("21:00–…", "Sleep", "still asleep · from Tue")]
 
 
 def test_log_errors_are_shown(c):
@@ -174,7 +202,7 @@ def test_edit_entry(c):
     assert entries(c.get(f"baby?id={b}").text) == [("07:15", "Pear", "")]
 
     post(c, "baby-log-delete", id=b, day="2026-12-02", event=event)
-    edit(time="08:00", kind="wake")
+    edit(time="08:00", kind="diaper")
     assert "removed in the meantime" in c.get(f"baby?id={b}").text
 
 

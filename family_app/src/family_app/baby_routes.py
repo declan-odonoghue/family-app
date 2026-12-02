@@ -31,7 +31,7 @@ def _date(value: object) -> date | None:
 
 def _details(form: FormData) -> dict[str, str]:
     """The kind-specific fields of an entry form."""
-    return {k: str(form.get(k, "")) for k in ("milk", "ml", "food", "grams", "diaper")}
+    return {k: str(form.get(k, "")) for k in ("milk", "ml", "food", "grams", "diaper", "until")}
 
 
 def log_url(baby_id: int, day: date) -> str:
@@ -86,6 +86,7 @@ def register(
             next_day=log_url(chosen.id, shown + timedelta(days=1)),
             today_url=log_url(chosen.id, now_.date()),
             kinds=baby.KINDS,
+            entry_kinds=baby.ENTRY_KINDS,
             milk_types=baby.MILK,
             diaper_types=baby.DIAPERS,
             times=baby.time_options(),
@@ -104,16 +105,14 @@ def register(
             if baby_id is None or day is None:
                 raise baby.BabyError("That baby is no longer in the app.")
             minute = baby.parse_minute(str(form.get("time", "")))
+            kind = str(form.get("kind", ""))
             with db.transaction(conn):
-                baby.add_event(
-                    conn,
-                    baby_id,
-                    day,
-                    minute,
-                    str(form.get("kind", "")),
-                    user_id=user.id,
-                    **_details(form),
-                )
+                if kind == "wake":
+                    baby.end_sleep(conn, baby_id, day, minute)
+                else:
+                    baby.add_event(
+                        conn, baby_id, day, minute, kind, user_id=user.id, **_details(form)
+                    )
         except baby.BabyError as exc:
             flash(request, str(exc))
         return back_to_log(form)

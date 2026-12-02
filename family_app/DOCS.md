@@ -105,9 +105,13 @@ minutes; it starts at the current time), fill in the details and press **Add**:
 |---|---|---|
 | Bottle | Milk | Formula (the default) or breast milk; ml is optional |
 | Spoon | Food | What the baby ate, e.g. "Banana"; grams are optional. Earlier foods are suggested |
-| Sleeping face | Fell asleep | |
-| Awake face | Woke up | Shows how long the sleep was, also across midnight |
+| Sleeping face | Sleep | Starts a sleep. Set "Woke at" to log a sleep that is already over |
+| Awake face | Woke up | Ends the sleep that is still going, at the time you pick |
 | Diaper | Diaper | Wet, dirty, or both |
+
+A sleep is one entry showing when it started and ended and how long it was, for
+example "13:00–14:30 · 1h 30m", or "still asleep" until it is ended. A night's
+sleep shows on the evening it started and on the next morning.
 
 The row of icons above shows the day so far: feeds and ml, food and grams,
 total sleep, and diapers. **Daycare** marks the day as a daycare day; tap it

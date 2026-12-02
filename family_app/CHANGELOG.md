@@ -2,6 +2,12 @@
 
 ## 0.6.0
 
+- Baby log: a sleep is now one entry with its start, end and length
+  ("13:00–14:30 · 1h 30m"). The sleeping-face button starts a sleep (or logs a
+  finished one, with "Woke at"); the awake-face button ends the open sleep. A
+  night's sleep shows on both days. Existing "fell asleep" / "woke up" pairs are
+  merged into one entry when you update; a "woke up" with no sleep right before
+  it is removed.
 - Baby log: entries can be edited. Tap ⋯ on an entry to change its time, what
   happened or its details, or to remove it (who logged it is shown there too).
 - Baby log is much more compact on a phone: the name and age fit on one line,

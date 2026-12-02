@@ -6,6 +6,8 @@
 {# Short labels for the choice buttons; full names are in baby.MILK / DIAPERS. #}
 {% set milk_short = {"formula": "Formula", "breast": "Breast"} %}
 {% set diaper_short = {"wet": "Wet", "dirty": "Dirty", "both": "Both"} %}
+{# In the add form sleep is started and ended with two buttons. #}
+{% set pick_labels = {"sleep": "Fell asleep", "wake": "Woke up (ends the sleep)"} %}
 
 {# What happened, when, and the details for that kind of entry. Used to add an
    entry (e = none) and to edit one. Kind and time share the first row; the
@@ -14,7 +16,8 @@
 <fieldset class="baby-kinds">
   <legend class="sr-only">{{ "Edit entry" if e else "Add to the log" }}</legend>
   <div class="kind-row">
-    {% for value, label in kinds.items() %}
+    {% for value, label in (entry_kinds if e else kinds).items() %}
+    {% set label = label if e else pick_labels.get(value, label) %}
     <label class="kind-pick baby-{{ value }}" title="{{ label }}">
       <input type="radio" name="kind" value="{{ value }}"{% if (e.kind if e else "milk") == value %} checked{% endif %}>
       {{ icon(value) }}<span class="sr-only">{{ label }}</span>
@@ -43,6 +46,19 @@
         <input type="number" name="grams" min="1" max="2000" step="1" inputmode="numeric" placeholder="g"
                value="{{ e.grams if e and e.grams else '' }}"></label>
     </div>
+    <div class="when when-sleep">
+      <label>{{ "Until" if e else "Woke at" }}
+        <select name="until">
+          <option value="">{{ "still asleep" if e else "– asleep now" }}</option>
+          {% for t in times %}<option{% if e and t == e.until %} selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    {% if not e %}
+    <div class="when when-wake">
+      <span class="hint">{% if log.asleep_since %}Ends the sleep from {{ log.asleep_since.strftime("%H:%M") }}{% else %}No sleep to end{% endif %}</span>
+    </div>
+    {% endif %}
     <div class="when when-diaper">
       {% for value, label in diaper_short.items() %}
       <label class="pill"><input type="radio" name="diaper" value="{{ value }}"{% if (e.diaper if e and e.diaper else "wet") == value %} checked{% endif %}> {{ label }}</label>
@@ -115,10 +131,13 @@
     {% for e in log.events %}
     {% set details = [] %}
     {% if e.amount %}{% set _ = details.append(e.amount) %}{% endif %}
-    {% if e.id in log.slept_before %}{% set _ = details.append("slept " ~ fmt_duration(log.slept_before[e.id])) %}{% endif %}
+    {% if e.kind == "sleep" %}
+      {% set _ = details.append(fmt_duration(e.end - e.at) if e.end else "still asleep") %}
+      {% if e.day != day %}{% set _ = details.append("from " ~ e.day.strftime("%a")) %}{% endif %}
+    {% endif %}
     <li class="entry baby-{{ e.kind }}">
-      <span class="entry-icon" title="{{ kinds[e.kind] }}">{{ icon(e.kind) }}</span>
-      <span class="event-time">{{ e.time }}</span>
+      <span class="entry-icon" title="{{ entry_kinds[e.kind] }}">{{ icon(e.kind) }}</span>
+      <span class="event-time">{{ e.time }}{% if e.kind == "sleep" %}–{{ e.until or "…" }}{% endif %}</span>
       <span class="entry-text"><strong>{{ e.title }}</strong>{% if details %} <span class="meta">{{ details|join(" · ") }}</span>{% endif %}</span>
       <details class="entry-edit">
         <summary aria-label="Edit {{ e.title }} at {{ e.time }}">⋯</summary>

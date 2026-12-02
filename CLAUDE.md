@@ -56,8 +56,8 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
     the recipe.
   - `baby.py` + `baby_routes.py`: baby log. Babies (name, date of birth, age),
     entries per day on a 15-minute grid (`baby?id=1&day=YYYY-MM-DD`), daycare
-    days, `babies` to manage them. Sleep durations pair each wake-up with the
-    sleep before it. The current time of day comes from `app.state.clock()`
+    days, `babies` to manage them. A sleep is one entry (`slept` minutes, NULL
+    while asleep); "woke up" is an action that ends the open sleep, not an entry. The current time of day comes from `app.state.clock()`
     (tests replace it), like `app.state.today()`. Its icons are macros in
     `templates/_baby_icons.html`. There is no menu row: pages are reached from
     the home page tiles.
