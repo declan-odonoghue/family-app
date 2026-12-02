@@ -117,7 +117,10 @@ def test_no_absolute_links(c):
 
 
 def test_in_place_updates_do_not_add_history(c):
-    for path, section in (("meals", "week"), ("shopping", "list"), ("month", "month")):
+    csrf = csrf_from(c.get("babies").text)
+    c.post("baby-add", data={"csrf": csrf, "name": "Mia", "birth_date": "2026-08-01"})
+    pages = (("meals", "week"), ("shopping", "list"), ("month", "month"), ("baby", "babylog"))
+    for path, section in pages:
         html = c.get(path).text
         tag = re.search(rf'<section id="{section}"[^>]*>', html).group(0)
         assert 'hx-push-url="false"' in tag, path

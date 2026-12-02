@@ -10,7 +10,7 @@ import logging
 import os
 import secrets
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime
 from importlib import resources
 from pathlib import Path
 from typing import Annotated
@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, db, home_routes, meal_routes, shopping_routes, task_routes
+from . import auth, baby_routes, db, home_routes, meal_routes, shopping_routes, task_routes
 from .settings import Settings, load_settings
 from .web import THEME_COOKIE, THEMES, back_to_referer, check_csrf, redirect, render, theme_of
 
@@ -68,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.setup_token = setup_token
     app.state.today = date.today  # replaced in tests
+    app.state.clock = lambda: datetime.now().time()  # time of day; replaced in tests
     app.add_middleware(
         SessionMiddleware,
         secret_key=_load_or_create_secret_key(settings.secret_key_path),
@@ -167,4 +168,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     task_routes.register(app, conn, current_user)
     shopping_routes.register(app, conn, current_user)
     meal_routes.register(app, conn, current_user)
+    baby_routes.register(app, conn, current_user)
     return app

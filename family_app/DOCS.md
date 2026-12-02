@@ -1,6 +1,6 @@
 # Family app
 
-Private to-do lists, shopping lists and recipes for two people.
+Private to-do lists, shopping lists, recipes and a baby log for two people.
 
 ## First start
 
@@ -88,6 +88,29 @@ they were planned. Use ⋯ to rename a recipe (planned days follow the new name)
 or delete it (it is also removed from every day it was planned on).
 
 For now a recipe is just a name; ingredients and steps come later.
+
+## Baby log
+
+**Baby** opens the log for one day. The first time, it asks you to add your
+baby: a name and date of birth. The baby's age is shown next to their name (and
+under **Babies**, where you can add more babies, fix a name or date of birth with
+⋯, or remove a baby with everything logged for them). With more than one baby,
+switch between them at the top.
+
+To log something, pick what happened and a time (in steps of 15 minutes; it
+starts at the current time) and press **Add**:
+
+| Entry | Details |
+|---|---|
+| Milk | Formula (the default) or breast milk; ml is optional |
+| Food | What the baby ate, e.g. "Banana"; grams are optional. Earlier foods are suggested |
+| Fell asleep / Woke up | Each wake-up shows how long the sleep was, also across midnight |
+| Diaper | Wet, dirty, or wet and dirty |
+
+The top of the day shows how many feeds and diapers there were, ml and grams,
+and total sleep on that day. **At daycare** marks the day as a daycare day; tap
+it again to undo. Use ‹ and › to look at other days; ✕ removes a wrong entry
+(add it again with the right time).
 
 ## Options
 

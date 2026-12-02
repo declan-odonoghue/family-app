@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+- Baby log: add your babies with their date of birth; their age (days, weeks,
+  months, then years) is shown everywhere. For each day, log on a 15-minute
+  grid: milk (formula by default, or breast milk, with optional ml), food (what
+  and optionally how many grams), fell asleep, woke up, and diaper changes
+  (wet, dirty or both). Mark whether the baby was at daycare that day.
+- The day view sums up feeds, ml, grams, diapers and total sleep. Each wake-up
+  shows how long the baby slept, also for a night's sleep across midnight, and
+  "Asleep since …" shows while a sleep has no wake-up yet.
+- Home page: a Baby log tile ("Mia, 4 months 12 days · 3 feeds today").
+  Menu: Baby.
+
 ## 0.4.0
 
 - Meal planner: one dinner per day, Monday to Sunday, with week navigation and

@@ -5,11 +5,12 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, Response
 
-from . import auth, db, meals, shopping, tasks
+from . import auth, baby, db, meals, shopping, tasks
 from .web import redirect, render
 
 
@@ -57,6 +58,20 @@ def register(
         meal_summary = f"Tonight: {tonight}" if tonight else "Nothing planned tonight"
         meal_summary += f" · {planned}/7 this week"
         n_recipes = meals.count_recipes(conn)
+        babies = baby.list_babies(conn)
+        if not babies:
+            baby_summary = "Add your baby to start the log"
+        elif len(babies) == 1:
+            b = babies[0]
+            log = baby.day_log(conn, b.id, today, datetime.combine(today, app.state.clock()))
+            baby_summary = f"{b.name}, {baby.age(b.birth_date, today).lower()}"
+            baby_summary += f" · {_plural(log.milk_feeds + log.food_count, 'feed')} today"
+            if log.daycare:
+                baby_summary += " · daycare"
+        else:
+            baby_summary = " · ".join(
+                f"{b.name}, {baby.age(b.birth_date, today).lower()}" for b in babies
+            )
         tiles = [
             Tile("To-do", "month", "todo", todo_summary, alert=overdue > 0),
             Tile(
@@ -72,5 +87,6 @@ def register(
                 "recipes",
                 _plural(n_recipes, "recipe") if n_recipes else "No recipes yet",
             ),
+            Tile("Baby log", "baby" if babies else "babies", "baby", baby_summary),
         ]
         return render(request, "home.html", user=user, today=today, tiles=tiles)
