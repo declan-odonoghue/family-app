@@ -1,7 +1,10 @@
 """Recipe catalog and the weekly dinner plan.
 
 Rules:
-- A recipe is (for now) just a unique name, case-insensitive.
+- A recipe has a unique name (case-insensitive) and optional categories: a
+  diet, a cuisine, the meals it suits, "quick" and a favourite star. The recipe
+  page groups recipes by these, plus two worked out from the plan: "not made
+  lately" and "most made".
 - Each day has at most one dinner, always a recipe from the catalog. Typing a
   name that is not in the catalog yet adds it, so planning never needs a detour.
 - Weeks run Monday to Sunday.
@@ -11,10 +14,23 @@ Rules:
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, fields, replace
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 MAX_NAME = 100
+MAX_CUISINE = 40
+DIETS = {"vegan": "Vegan", "vegetarian": "Vegetarian", "fish": "Fish", "meat": "Meat"}
+MEALS = {
+    "breakfast": "Breakfast",
+    "lunch": "Lunch",
+    "dinner": "Dinner",
+    "snack": "Snack",
+    "dessert": "Dessert & baking",
+}
+STALE_DAYS = 60  # "not made lately": not planned in this many days, nor coming up
+REGULAR_TIMES = 3  # "most made": planned at least this many times
 
 
 class MealError(ValueError):
@@ -45,6 +61,27 @@ class Recipe:
     times_planned: int
     last_planned: date | None
     next_planned: date | None
+    diet: str | None = None
+    cuisine: str = ""
+    meals: tuple[str, ...] = ()
+    quick: bool = False
+    favourite: bool = False
+
+    @property
+    def tags(self) -> list[str]:
+        """Category labels, for the line under the name."""
+        out = [DIETS[self.diet]] if self.diet else []
+        if self.cuisine:
+            out.append(self.cuisine)
+        out += [MEALS[m] for m in self.meals]
+        if self.quick:
+            out.append("Quick")
+        return out
+
+
+def clean_cuisine(text: str) -> str:
+    text = " ".join(text.split())[:MAX_CUISINE]
+    return text[:1].upper() + text[1:]
 
 
 def find_or_create_recipe(
@@ -83,9 +120,12 @@ def delete_recipe(conn: sqlite3.Connection, recipe_id: int) -> str | None:
 
 
 def list_recipes(conn: sqlite3.Connection, today: date) -> list[Recipe]:
+    meals_of: dict[int, list[str]] = {}
+    for r in conn.execute("SELECT recipe_id, meal FROM recipe_meals"):
+        meals_of.setdefault(r["recipe_id"], []).append(r["meal"])
     rows = conn.execute(
         """
-        SELECT r.id, r.name,
+        SELECT r.id, r.name, r.diet, r.cuisine, r.quick, r.favourite,
                COUNT(m.day) AS times_planned,
                MAX(CASE WHEN m.day <= :today THEN m.day END) AS last_planned,
                MIN(CASE WHEN m.day > :today THEN m.day END) AS next_planned
@@ -102,9 +142,180 @@ def list_recipes(conn: sqlite3.Connection, today: date) -> list[Recipe]:
             times_planned=r["times_planned"],
             last_planned=date.fromisoformat(r["last_planned"]) if r["last_planned"] else None,
             next_planned=date.fromisoformat(r["next_planned"]) if r["next_planned"] else None,
+            diet=r["diet"],
+            cuisine=r["cuisine"],
+            meals=tuple(m for m in MEALS if m in meals_of.get(r["id"], ())),
+            quick=bool(r["quick"]),
+            favourite=bool(r["favourite"]),
         )
         for r in rows
     ]
+
+
+def update_recipe(
+    conn: sqlite3.Connection,
+    recipe_id: int,
+    *,
+    name: str,
+    diet: str,
+    cuisine: str,
+    meals: list[str],
+    quick: bool,
+) -> None:
+    """Save a recipe's name and categories (the favourite star is set on its own)."""
+    rename_recipe(conn, recipe_id, name)
+    conn.execute(
+        "UPDATE recipes SET diet = ?, cuisine = ?, quick = ? WHERE id = ?",
+        (diet if diet in DIETS else None, clean_cuisine(cuisine), int(quick), recipe_id),
+    )
+    conn.execute("DELETE FROM recipe_meals WHERE recipe_id = ?", (recipe_id,))
+    conn.executemany(
+        "INSERT INTO recipe_meals (recipe_id, meal) VALUES (?, ?)",
+        [(recipe_id, m) for m in MEALS if m in meals],
+    )
+
+
+def set_favourite(conn: sqlite3.Connection, recipe_id: int, on: bool) -> None:
+    conn.execute("UPDATE recipes SET favourite = ? WHERE id = ?", (int(on), recipe_id))
+
+
+def cuisines(conn: sqlite3.Connection) -> list[str]:
+    rows = conn.execute(
+        "SELECT DISTINCT cuisine FROM recipes WHERE cuisine != '' ORDER BY cuisine COLLATE NOCASE"
+    )
+    return [r["cuisine"] for r in rows]
+
+
+# ---- categories ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Filter:
+    """Which recipes to show. Every part that is set must match (AND)."""
+
+    favourite: bool = False
+    quick: bool = False
+    stale: bool = False
+    regular: bool = False
+    diet: str = ""
+    meal: str = ""
+    cuisine: str = ""
+
+    @classmethod
+    def from_params(cls, params: Mapping[str, str]) -> Filter:
+        diet, meal = params.get("diet", ""), params.get("meal", "")
+        return cls(
+            favourite=params.get("favourite") == "1",
+            quick=params.get("quick") == "1",
+            stale=params.get("stale") == "1",
+            regular=params.get("regular") == "1",
+            diet=diet if diet in DIETS else "",
+            meal=meal if meal in MEALS else "",
+            cuisine=clean_cuisine(params.get("cuisine", "")),
+        )
+
+    @property
+    def active(self) -> bool:
+        return any(getattr(self, f.name) for f in fields(self))
+
+    def url(self) -> str:
+        """Relative link to this list ("recipes?all=1" when nothing is set)."""
+        params = {}
+        for f in fields(self):
+            value = getattr(self, f.name)
+            if value:
+                params[f.name] = "1" if value is True else value
+        return "recipes?" + (urlencode(params) if params else "all=1")
+
+    def parts(self) -> list[tuple[str, str]]:
+        """(label, link without this part) for each part that is set."""
+        labels = {
+            "favourite": "Favourites",
+            "quick": "Quick",
+            "stale": "Not made lately",
+            "regular": "Most made",
+            "diet": DIETS.get(self.diet, ""),
+            "meal": MEALS.get(self.meal, ""),
+            "cuisine": self.cuisine,
+        }
+        out = []
+        for key, label in labels.items():
+            value = getattr(self, key)
+            if value:
+                rest = replace(self, **{key: False if value is True else ""})
+                out.append((label, rest.url()))
+        return out
+
+    def title(self) -> str:
+        return " · ".join(label for label, _ in self.parts()) or "All recipes"
+
+    def matches(self, r: Recipe, today: date) -> bool:
+        checks = [
+            not self.favourite or r.favourite,
+            not self.quick or r.quick,
+            not self.stale or is_stale(r, today),
+            not self.regular or r.times_planned >= REGULAR_TIMES,
+            # Vegan dishes are vegetarian too.
+            not self.diet or r.diet == self.diet or (self.diet, r.diet) == ("vegetarian", "vegan"),
+            not self.meal or self.meal in r.meals,
+            not self.cuisine or r.cuisine.casefold() == self.cuisine.casefold(),
+        ]
+        return all(checks)
+
+
+def is_stale(r: Recipe, today: date) -> bool:
+    """Nothing coming up, and not planned in the last STALE_DAYS days (or ever)."""
+    if r.next_planned is not None:
+        return False
+    return r.last_planned is None or (today - r.last_planned).days > STALE_DAYS
+
+
+def filter_recipes(recipes: list[Recipe], flt: Filter, today: date) -> list[Recipe]:
+    out = [r for r in recipes if flt.matches(r, today)]
+    if flt.regular:
+        out.sort(key=lambda r: -r.times_planned)  # stable: ties stay by name
+    elif flt.stale:
+        out.sort(key=lambda r: (r.last_planned is None, r.last_planned or today))
+    return out
+
+
+@dataclass(frozen=True)
+class Category:
+    label: str
+    url: str
+    count: int
+    group: str  # "special", "diet", "meal" or "cuisine": sets the tile colour
+
+
+def categories(recipes: list[Recipe], today: date, base: Filter | None = None) -> list[Category]:
+    """Every category with at least one recipe, narrowing `base` (default: none).
+
+    On the start page this is the grid. Under a filter it lists what can narrow
+    the list further: parts already set, and categories every recipe in the
+    list has anyway, are left out.
+    """
+    base = base or Filter()
+    pool = filter_recipes(recipes, base, today)
+    unique = {r.cuisine.casefold(): r.cuisine for r in recipes if r.cuisine}
+    options: list[tuple[str, str, str, object]] = [
+        ("special", "Favourites", "favourite", True),
+        ("special", "Quick", "quick", True),
+        ("special", "Not made lately", "stale", True),
+        ("special", "Most made", "regular", True),
+        *[("diet", label, "diet", key) for key, label in DIETS.items()],
+        *[("meal", label, "meal", key) for key, label in MEALS.items()],
+        *[("cuisine", c, "cuisine", c) for c in sorted(unique.values(), key=str.casefold)],
+    ]
+    out = []
+    for group, label, key, value in options:
+        if getattr(base, key):
+            continue
+        flt = replace(base, **{key: value})
+        count = sum(1 for r in pool if flt.matches(r, today))
+        if count == 0 or (base.active and count == len(pool)):
+            continue
+        out.append(Category(label, flt.url(), count, group))
+    return out
 
 
 def recipe_names(conn: sqlite3.Connection) -> list[str]:

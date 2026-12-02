@@ -238,3 +238,38 @@ button.small { padding: .2rem .65rem; font-size: .9rem; }
 button.icon-only { display: inline-grid; place-items: center; width: 1.95rem; height: 1.95rem; padding: 0; }
 button.icon-only .icon { width: 1.15rem; height: 1.15rem; }
 button.danger-quiet { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+
+/* Recipe categories: a grid of tiles, coloured by group; lists show chips. */
+.cat-tiles { list-style: none; padding: 0; margin: .5rem 0 1rem; display: grid; gap: .5rem;
+             grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
+.cat-tile { --tile: var(--accent); display: flex; align-items: baseline; justify-content: space-between; gap: .5rem;
+            height: 100%; padding: .8rem .9rem; border-radius: .7rem; text-decoration: none; color: inherit;
+            border: 1px solid color-mix(in srgb, var(--tile) 50%, transparent);
+            background: color-mix(in srgb, var(--tile) 16%, transparent); }
+a.cat-tile:hover, a.cat-tile:focus-visible { background: color-mix(in srgb, var(--tile) 26%, transparent); }
+.cat-label { font-weight: 600; }
+.cat-count { font-size: .9rem; opacity: .7; }
+.cat-all { --tile: #9b2c6f; }
+.cat-special { --tile: #b7791f; }
+.cat-diet { --tile: #2f855a; }
+.cat-meal { --tile: #c05621; }
+.cat-cuisine { --tile: #2b6cb0; }
+.list-title { font-size: 1.35rem; margin: 0; }
+.chips { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip { --tile: var(--accent); display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .65rem;
+        border-radius: 1rem; text-decoration: none; color: inherit; font-size: .9rem;
+        border: 1px solid color-mix(in srgb, var(--tile) 45%, transparent); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: white; }
+.chip .count { opacity: .6; }
+.recipe { position: relative; flex-wrap: wrap; gap: .25rem .6rem; padding: .5rem .75rem .5rem .4rem; }
+.recipe .edit[open] > summary { position: absolute; top: .55rem; right: .75rem; }
+.recipe .item-main { flex: 1 1 10rem; }
+.recipe .tags { font-size: .85rem; }
+.star { background: transparent; border: 0; color: inherit; opacity: .45; font-size: 1.35rem; line-height: 1;
+        padding: .2rem .3rem; }
+.star.on { color: #d69e2e; opacity: 1; }
+.recipe-form { display: grid; gap: .6rem; }
+.recipe-form .pick { display: flex; flex-wrap: wrap; gap: .35rem; padding: .4rem .6rem .6rem; margin: 0; }
+.recipe-form .pick legend { font-size: .9rem; padding: 0 .3rem; }
+.recipe-form .row { align-items: center; }
+.recipe-form input[name=cuisine] { width: 10rem; }
