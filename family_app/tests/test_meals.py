@@ -106,3 +106,43 @@ def test_copy_week_fills_only_empty_days(conn):
 def test_invalid_names(conn, bad):
     with pytest.raises(meals.MealError):
         meals.plan_dinner(conn, MON, bad, ALICE)
+
+
+def test_filter_ignores_unknown_values_and_builds_links():
+    flt = meals.Filter.from_params({"diet": "carnivore", "meal": "dinner", "quick": "yes"})
+    assert flt == meals.Filter(meal="dinner")
+    assert flt.url() == "recipes?meal=dinner" and flt.title() == "Dinner"
+    assert meals.Filter().url() == "recipes?all=1" and meals.Filter().title() == "All recipes"
+    both = meals.Filter(favourite=True, cuisine="Sri Lankan")
+    assert both.url() == "recipes?favourite=1&cuisine=Sri+Lankan"
+    assert both.parts() == [
+        ("Favourites", "recipes?cuisine=Sri+Lankan"),
+        ("Sri Lankan", "recipes?favourite=1"),
+    ]
+
+
+def test_update_recipe_saves_categories(conn):
+    rid, _ = meals.find_or_create_recipe(conn, "Moussaka", ALICE)
+    meals.update_recipe(
+        conn,
+        rid,
+        name="Moussaka",
+        diet="meat",
+        cuisine="  greek ",
+        meals=["dinner", "x"],
+        quick=False,
+    )
+    meals.set_favourite(conn, rid, True)
+    (r,) = meals.list_recipes(conn, MON)
+    assert (r.diet, r.cuisine, r.meals, r.quick, r.favourite) == (
+        "meat",
+        "Greek",
+        ("dinner",),
+        False,
+        True,
+    )
+    assert r.tags == ["Meat", "Greek", "Dinner"]
+    meals.update_recipe(conn, rid, name="Moussaka", diet="", cuisine="", meals=[], quick=True)
+    (r,) = meals.list_recipes(conn, MON)
+    assert (r.diet, r.cuisine, r.meals, r.tags) == (None, "", (), ["Quick"])
+    assert meals.cuisines(conn) == []

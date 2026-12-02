@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Recipes · Family app{% endblock %}
+{% block content %}
+<div class="title-row">
+  <h1>Recipes</h1>
+  <a class="button small quiet" href="meals">Dinners</a>
+</div>
+
+<form method="post" action="recipe-add" class="shop-add">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="sr-only" for="recipe-name">New recipe</label>
+  <input id="recipe-name" name="name" placeholder="Add a dish, e.g. Chicken curry"
+         maxlength="100" autocomplete="off" required>
+  <button type="submit">Add</button>
+</form>
+
+{% if not total %}
+<p class="empty">No recipes yet. Add dishes here, or just type them into the dinner planner.</p>
+{% else %}
+{# Categories with at least one recipe, grouped. Tiles link to the filtered list. #}
+{% set groups = [("special", ""), ("diet", "Diet"), ("meal", "Meal"), ("cuisine", "Cuisine")] %}
+{% for key, heading in groups %}
+  {% set tiles = categories|selectattr("group", "equalto", key)|list %}
+  {% if key == "special" or tiles %}
+  {% if heading %}<h2>{{ heading }}</h2>{% endif %}
+  <ul class="cat-tiles">
+    {% if key == "special" %}
+    <li><a class="cat-tile cat-all" href="recipes?all=1">
+      <span class="cat-label">All recipes</span><span class="cat-count">{{ total }}</span></a></li>
+    {% endif %}
+    {% for c in tiles %}
+    <li><a class="cat-tile cat-{{ c.group }}" href="{{ c.url }}">
+      <span class="cat-label">{{ c.label }}</span><span class="cat-count">{{ c.count }}</span></a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% endfor %}
+{% if not categories|rejectattr("group", "equalto", "special")|list %}
+<p class="empty">Give recipes a diet, meal or cuisine (⋯ in the list) and they get their own tiles here.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

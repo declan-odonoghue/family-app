@@ -54,7 +54,9 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
     are fixed keys in `shopping.CATEGORIES` (order = display order).
   - `meals.py` + `meal_routes.py`: recipe catalog (`recipes`) and dinner plan
     (`meals?week=YYYY-MM-DD`, weeks start Monday). Planning a new name creates
-    the recipe.
+    the recipe. `recipes` alone is the category grid; with filter params
+    (`meals.Filter`: `diet`, `meal`, `cuisine`, `quick`, `favourite`, `stale`,
+    `regular`) or `all=1` it is the recipe list.
   - `baby.py` + `baby_routes.py`: baby log. Babies (name, date of birth, age),
     entries per day on a 15-minute grid (`baby?id=1&day=YYYY-MM-DD`), daycare
     days, `babies` to manage them. A sleep is one entry (`slept` minutes, NULL

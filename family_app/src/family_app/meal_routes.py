@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -12,6 +13,15 @@ from starlette.datastructures import FormData
 
 from . import auth, db, meals
 from .web import check_csrf, flash, redirect, render
+
+# A recipe list to go back to: "recipes" plus a query string, nothing else.
+_SAFE_BACK = re.compile(r"^recipes(\?[A-Za-z0-9=&%+._-]*)?$")
+
+
+def _back(form: FormData, recipe_id: int | None = None) -> str:
+    back = str(form.get("back", ""))
+    back = back if _SAFE_BACK.match(back) else "recipes?all=1"
+    return f"{back}#r-{recipe_id}" if recipe_id is not None else back
 
 
 def _int(value: object) -> int | None:
@@ -111,13 +121,38 @@ def register(
         return redirect(week_url(target))
 
     # ---- recipe catalog -----------------------------------------------------------
+    # "recipes" alone shows the category grid; with a filter (or all=1) it shows
+    # the matching recipes, each with a ⋯ panel to edit its categories.
 
     @app.get("/recipes", response_class=HTMLResponse)
     async def recipe_list(request: Request) -> Response:
         user = current_user(request)
         if user is None:
             return login_needed()
-        return render(request, "recipes.html", user=user, recipes=meals.list_recipes(conn, today()))
+        now = today()
+        recipes = meals.list_recipes(conn, now)
+        flt = meals.Filter.from_params(request.query_params)
+        if not flt.active and request.query_params.get("all") != "1":
+            return render(
+                request,
+                "recipe_grid.html",
+                user=user,
+                total=len(recipes),
+                categories=meals.categories(recipes, now),
+            )
+        return render(
+            request,
+            "recipes.html",
+            user=user,
+            flt=flt,
+            back=flt.url(),
+            recipes=meals.filter_recipes(recipes, flt, now),
+            narrow=meals.categories(recipes, now, flt) if flt.active else [],
+            edit=_int(request.query_params.get("edit", "")),
+            diets=meals.DIETS,
+            meal_types=meals.MEALS,
+            cuisines=meals.cuisines(conn),
+        )
 
     @app.post("/recipe-add", dependencies=[Depends(check_csrf)])
     async def recipe_add(request: Request) -> Response:
@@ -127,15 +162,22 @@ def register(
         form = await request.form()
         try:
             with db.transaction(conn):
-                _, created = meals.find_or_create_recipe(conn, str(form.get("name", "")), user.id)
-            if not created:
-                flash(request, "That recipe is already in the list.")
+                recipe_id, created = meals.find_or_create_recipe(
+                    conn, str(form.get("name", "")), user.id
+                )
         except meals.MealError as exc:
             flash(request, str(exc))
-        return redirect("recipes")
+            return redirect("recipes")
+        flash(
+            request,
+            "Added. Pick its categories below."
+            if created
+            else "That recipe is already in the list.",
+        )
+        return redirect(f"recipes?all=1&edit={recipe_id}#r-{recipe_id}")
 
-    @app.post("/recipe-rename", dependencies=[Depends(check_csrf)])
-    async def recipe_rename(request: Request) -> Response:
+    @app.post("/recipe-edit", dependencies=[Depends(check_csrf)])
+    async def recipe_edit(request: Request) -> Response:
         if current_user(request) is None:
             return login_needed()
         form = await request.form()
@@ -144,10 +186,29 @@ def register(
             if recipe_id is None:
                 raise meals.MealError("That recipe no longer exists.")
             with db.transaction(conn):
-                meals.rename_recipe(conn, recipe_id, str(form.get("name", "")))
+                meals.update_recipe(
+                    conn,
+                    recipe_id,
+                    name=str(form.get("name", "")),
+                    diet=str(form.get("diet", "")),
+                    cuisine=str(form.get("cuisine", "")),
+                    meals=[str(m) for m in form.getlist("meals")],
+                    quick=form.get("quick") == "1",
+                )
         except meals.MealError as exc:
             flash(request, str(exc))
-        return redirect("recipes")
+        return redirect(_back(form, recipe_id))
+
+    @app.post("/recipe-favourite", dependencies=[Depends(check_csrf)])
+    async def recipe_favourite(request: Request) -> Response:
+        if current_user(request) is None:
+            return login_needed()
+        form = await request.form()
+        recipe_id = _int(form.get("id"))
+        if recipe_id is not None:
+            with db.transaction(conn):
+                meals.set_favourite(conn, recipe_id, form.get("on") == "1")
+        return redirect(_back(form, recipe_id))
 
     @app.post("/recipe-delete", dependencies=[Depends(check_csrf)])
     async def recipe_delete(request: Request) -> Response:
@@ -158,4 +219,4 @@ def register(
         with db.transaction(conn):
             name = meals.delete_recipe(conn, recipe_id) if recipe_id is not None else None
         flash(request, f"Deleted “{name}”." if name else "That recipe no longer exists.")
-        return redirect("recipes")
+        return redirect(_back(form))

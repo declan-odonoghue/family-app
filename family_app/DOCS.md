@@ -96,11 +96,29 @@ you type. ✕ clears a day. Use ‹ and › to move between weeks, and **Copy la
 week into the empty days** to start from last week's plan.
 
 Every dinner is a recipe from the catalog. Typing a dish that isn't there yet
-adds it automatically. **Recipes** lists all dishes with how often and when
-they were planned. Use ⋯ to rename a recipe (planned days follow the new name)
-or delete it (it is also removed from every day it was planned on).
+adds it automatically.
 
-For now a recipe is just a name; ingredients and steps come later.
+**Recipes** opens on a grid of categories, each with how many recipes it has:
+
+| Tile | Shows |
+|---|---|
+| All recipes | Everything |
+| Favourites | Recipes you starred (tap ☆ next to a recipe) |
+| Quick | Recipes ticked "Quick (under 30 min)" |
+| Not made lately | Nothing planned in the last 2 months and nothing coming up |
+| Most made | Planned 3 times or more, most planned first |
+| Diet | Vegan, Vegetarian, Fish, Meat. Vegan recipes also count as vegetarian |
+| Meal | Breakfast, Lunch, Dinner, Snack, Dessert & baking |
+| Cuisine | One tile per cuisine you have typed (Italian, Greek, Irish …) |
+
+Tiles without recipes are hidden. Tap a tile to list its recipes; under the
+title, the **+** chips narrow the list further (for example Vegetarian + Quick)
+and × removes a part again. Each recipe shows its categories and how often and
+when it was planned. Use ⋯ to rename it (planned days follow the new name), set
+its diet, meals, cuisine and Quick, or delete it (it is also removed from every
+day it was planned on). A recipe you add opens with ⋯ already open.
+
+Ingredients and steps come later.
 
 ## Baby log
 

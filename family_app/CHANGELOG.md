@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- Recipes opens on a grid of categories: All recipes, Favourites, Quick, Not
+  made lately, Most made, then Diet (vegan, vegetarian, fish, meat), Meal
+  (breakfast, lunch, dinner, snack, dessert & baking) and one tile per cuisine.
+  Each tile shows how many recipes it has; empty ones are hidden.
+- Tap a tile to list its recipes, then narrow it down with the + chips (for
+  example Vegetarian and Quick).
+- Give a recipe its categories with ⋯ (diet, meals, cuisine, quick), and star
+  favourites with ☆. A new recipe opens with ⋯ ready to fill in.
+
 ## 0.7.0
 
 - To-do is much more compact: each item is one row with its title and due date;
