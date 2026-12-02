@@ -212,3 +212,29 @@ button.small { padding: .2rem .65rem; font-size: .9rem; }
 .baby-food { --kind: #c05621; }
 .baby-sleep, .baby-wake { --kind: #6b46c1; }
 .baby-diaper { --kind: #2f855a; }
+
+/* To-do tiles: one compact row each; tap the title for details. The tile is
+   tinted by owner (owner-1/2 = order of sign-up, owner-0 = either of us). */
+.month-head h1 { font-size: 1.35rem; margin: 0; white-space: nowrap; }
+.month-head .inline { gap: .35rem; }
+.item.task-item { --owner: transparent; padding: .35rem .5rem .35rem .75rem; gap: .25rem .5rem;
+             background: color-mix(in srgb, var(--owner) 12%, transparent);
+             border-left: 4px solid color-mix(in srgb, var(--owner) 80%, transparent); }
+.task-item.owner-0 { border-left-color: var(--line); }
+.task-item.owner-1 { --owner: #2b6cb0; }
+.task-item.owner-2 { --owner: #c05621; }
+.task-item.overdue { border-color: var(--warn); border-left-color: color-mix(in srgb, var(--owner) 80%, transparent); }
+.task-item.owner-0.overdue { border-left-color: var(--warn); }
+.task-main { flex: 1 1 10rem; min-width: 0; display: grid; gap: .15rem; }
+.task-main summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline;
+                     column-gap: .45rem; }
+.task-main summary::-webkit-details-marker { display: none; }
+.task-main summary .meta { font-size: .85rem; }
+.task-main > .meta, .task-main > .notes { display: block; }
+.task-main > .meta { margin-top: .15rem; }
+.task-controls { display: flex; align-items: center; gap: .3rem; margin-left: auto; }
+.task-controls .owner select { padding: .2rem .3rem; min-width: 4.5rem; max-width: 7.5rem; font-size: .9rem; }
+.task-controls .actions { gap: .3rem; }
+button.icon-only { display: inline-grid; place-items: center; width: 1.95rem; height: 1.95rem; padding: 0; }
+button.icon-only .icon { width: 1.15rem; height: 1.15rem; }
+button.danger-quiet { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 50%, transparent); }

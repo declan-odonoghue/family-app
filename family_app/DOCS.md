@@ -43,10 +43,22 @@ follows its own setting.
 | Every few days, weeks or months | Clean bathrooms every month | That long after it was last done (or skipped). Tick "Keep a fixed rhythm" to stay on the calendar instead |
 | Just once | Fix the gate | Once, with an optional due date |
 
-**To-do** (the monthly view) shows everything due this month, plus anything overdue. For each
-item you can set the owner (either of you, or one person), press **Start**
-(in progress), **Done** or **Skip** (not needed this time), and **Undo** a done or
-skipped one. Picking up an "either of us" item makes you its owner.
+**To-do** (the monthly view) shows everything due this month, plus anything overdue,
+with repeating tasks and "just once" tasks in separate lists. Each item is one row:
+tap its title to see the schedule, area and notes (and a link to edit the task).
+The tile is tinted by owner, one colour each, plain for "either of you"; change
+the owner with the drop-down (empty = either of you). The buttons are:
+
+| Button | Does |
+|---|---|
+| ▶ | Start (in progress) |
+| ✓ | Done |
+| ⏭ | Skip (not needed this time) |
+| Bin | Delete the task (asks first) |
+| ↶ | Undo a done or skipped one |
+
+Picking up an "either of us" item makes you its owner. New tasks are "just once"
+unless you pick another schedule.
 
 Good to know:
 
@@ -55,8 +67,8 @@ Good to know:
   is closed as missed. "Every …" tasks never get missed: they stay overdue until
   done or skipped.
 - Changing a task's schedule only changes the future. History is kept.
-- Archiving a task stops it coming up but keeps its history. Delete (from the
-  archive) removes it and its history for good.
+- Archiving a task stops it coming up but keeps its history. Delete (the bin on
+  To-do, or from the archive) removes it and its history for good.
 
 ## Shopping list
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- To-do is much more compact: each item is one row with its title and due date;
+  tap the title to see the schedule, area and notes. Start, Done, Skip and Undo
+  are icon buttons, and a new bin button deletes the task (it asks first).
+- To-do and the Tasks page list repeating tasks and "just once" tasks
+  separately.
+- Tiles are tinted by owner, one colour for each of you; "either of us" tiles
+  stay plain and the owner drop-down is simply empty for them.
+- The month and year at the top of To-do are smaller, so the heading and its
+  buttons fit on one row.
+- New tasks are "Just once" unless you pick another schedule.
+
 ## 0.6.0
 
 - Baby log: a sleep is now one entry with its start, end and length

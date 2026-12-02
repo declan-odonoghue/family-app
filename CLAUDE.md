@@ -42,7 +42,8 @@ python scripts/check_version.py pr origin/main  # same check CI runs on PRs
 - `family_app/src/family_app/`:
   - `main.py`: app factory, auth/setup routes. `home_routes.py`: home page
     tiles (`/`). `task_routes.py`: monthly to-do view (`month`), task list and
-    forms. `web.py`: render/redirect/CSRF/flash helpers, theme cookie
+    forms; tiles are tinted by owner (`owner_slots`), button icons are macros
+    in `templates/_task_icons.html`. `web.py`: render/redirect/CSRF/flash helpers, theme cookie
     (`data-theme` on `<html>`; CSS only switches `color-scheme`, so new styles
     should use `color-mix`/`currentColor` rather than fixed light or dark colours).
   - `auth.py` (hashing, users, setup token), `db.py` (SQLite, migrations,
