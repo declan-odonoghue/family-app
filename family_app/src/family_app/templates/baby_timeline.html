@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "_baby_icons.html" import icon %}
+{% from "_baby_summary.html" import summary %}
+{% block title %}{{ baby.name }} · Last 24 hours · Family app{% endblock %}
+
+{# The 24 hours up to now, as a chart (one lane per kind, left to right) with
+   the entries listed below, or as a vertical timeline only, newest at the top.
+   Positions are inline left/top values, so neither needs JavaScript. #}
+{% macro details(e) -%}
+{%- set parts = [] -%}
+{%- if e.amount %}{% set _ = parts.append(e.amount) %}{% endif -%}
+{%- if e.kind == "sleep" %}{% set _ = parts.append(fmt_duration(e.end - e.at) if e.end else "still asleep") %}{% endif -%}
+{{ parts|join(" · ") }}
+{%- endmacro %}
+{% macro when(e) -%}
+{% if e.day != now.date() %}{{ e.day.strftime("%a") }} {% endif %}{{ e.time }}{% if e.kind == "sleep" %}–{{ e.until or "…" }}{% endif %}
+{%- endmacro %}
+{% macro tip(e) -%}
+{{ when(e) }} {{ e.title }}{% if details(e) %} · {{ details(e) }}{% endif %}
+{%- endmacro %}
+
+{% block content %}
+<div class="baby-head">
+  <h1>{{ baby.name }} <span class="age">{{ age }}</span></h1>
+  <span class="inline">
+    <a class="button quiet small" href="baby-milk?id={{ baby.id }}">Milk</a>
+    <a class="button quiet small" href="{{ log_url(baby.id, now.date()) }}">Day log</a>
+  </span>
+</div>
+
+{% if babies|length > 1 %}
+<nav class="filters" aria-label="Baby">
+  {% for b in babies %}
+  <a href="baby-timeline?id={{ b.id }}"{% if b.id == baby.id %} aria-current="page"{% endif %}>{{ b.name }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+<div class="tl-bar-row">
+  <p class="tl-range">Last 24 hours · {{ tl.start.strftime("%a %H:%M") }} – now ({{ tl.end.strftime("%H:%M") }})</p>
+  <nav class="segmented" aria-label="View">
+    <a href="baby-timeline?id={{ baby.id }}&amp;view=chart"{% if view == "chart" %} aria-current="page"{% endif %}>Chart</a>
+    <a href="baby-timeline?id={{ baby.id }}&amp;view=timeline"{% if view == "timeline" %} aria-current="page"{% endif %}>Timeline</a>
+  </nav>
+</div>
+
+{{ summary(tl, fmt_duration, "Last 24 hours") }}
+
+{% if view == "timeline" %}
+{# Vertical: hour labels, then the axis with sleep bars on it, then the labels. #}
+{% if not tl.events %}
+<p class="empty">Nothing logged in the last 24 hours.</p>
+{% endif %}
+<div class="vt" style="height: {{ vt.height }}rem">
+  <span class="vt-hour now" style="top: 0rem"><span>now {{ now.strftime("%H:%M") }}</span></span>
+  {% for h in vt.hours %}
+  <span class="vt-hour{% if h.midnight %} midnight{% endif %}{% if not h.label %} minor{% endif %}" style="top: {{ h.top }}rem">{% if h.label %}<span>{{ h.label }}</span>{% endif %}</span>
+  {% endfor %}
+  <span class="vt-axis" aria-hidden="true"></span>
+  {% for s in vt.sleeps %}
+  <span class="vt-sleep baby-sleep{% if s.ongoing %} ongoing{% endif %}" style="top: {{ s.top }}rem; height: {{ s.height }}rem" title="{{ tip(s.event) }}"></span>
+  {% endfor %}
+  <ol class="vt-items">
+    {% for p in vt.items %}
+    {% set e = p.event %}
+    {% set d = details(e) %}
+    <li class="baby-{{ e.kind }}">
+      <span class="vt-dot" style="top: {{ p.at }}rem" aria-hidden="true"></span>
+      <a class="vt-item" href="{{ log_url(baby.id, e.day) }}" style="top: {{ p.top }}rem">
+        <span class="entry-icon" title="{{ kinds[e.kind] }}">{{ icon(e.kind) }}</span>
+        <span class="event-time">{{ when(e) }}</span>
+        <span class="entry-text"><strong>{{ e.title }}</strong>{% if d %} <span class="meta">{{ d }}</span>{% endif %}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+
+{% else %}
+<div class="timeline" role="img" aria-label="Chart of the last 24 hours">
+  {% for kind in tl.shown_lanes %}
+  <div class="tl-lane baby-{{ kind }}">
+    <span class="tl-label" title="{{ kinds[kind] }}">{{ icon(kind) }}<span class="sr-only">{{ kinds[kind] }}</span></span>
+    <div class="tl-track">
+      {% for t in tl.ticks %}<span class="tl-tick{% if t.midnight %} midnight{% endif %}" style="left: {{ t.left }}%"></span>{% endfor %}
+      {% for m in tl.lanes[kind] %}
+      {% if kind == "sleep" %}
+      <span class="tl-bar{% if m.ongoing %} ongoing{% endif %}" style="left: {{ m.left }}%; width: {{ m.width }}%" title="{{ tip(m.event) }}"></span>
+      {% else %}
+      <span class="tl-dot" style="left: {{ m.left }}%" title="{{ tip(m.event) }}"></span>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  <div class="tl-lane tl-axis" aria-hidden="true">
+    <span></span>
+    <div class="tl-track">
+      {% for t in tl.ticks if t.left < 92 %}<span class="tl-tick-label{% if t.midnight %} midnight{% endif %}" style="left: {{ t.left }}%">{{ t.label }}</span>{% endfor %}
+      <span class="tl-tick-label now" style="left: 100%">now</span>
+    </div>
+  </div>
+</div>
+
+{% if not tl.events %}
+<p class="empty">Nothing logged in the last 24 hours.</p>
+{% else %}
+<ul class="entries">
+  {% for e in tl.events %}
+  {% set d = details(e) %}
+  <li class="entry baby-{{ e.kind }}">
+    <span class="entry-icon" title="{{ kinds[e.kind] }}">{{ icon(e.kind) }}</span>
+    <a class="event-time" href="{{ log_url(baby.id, e.day) }}">{{ when(e) }}</a>
+    <span class="entry-text"><strong>{{ e.title }}</strong>{% if d %} <span class="meta">{{ d }}</span>{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+{% endblock %}

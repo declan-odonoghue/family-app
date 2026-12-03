@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ baby.name }} · Milk per day · Family app{% endblock %}
+
+{# Milk per day as a bar chart (CSS bars, heights in % of `top`), with the
+   same numbers in a table below. Today is still going, so its bar is lighter.
+   The average is over the finished days that have amounts in ml. #}
+{% block content %}
+<div class="baby-head">
+  <h1>{{ baby.name }} <span class="age">{{ age }}</span></h1>
+  <span class="inline">
+    <a class="button quiet small" href="baby-timeline?id={{ baby.id }}">Last 24 h</a>
+    <a class="button quiet small" href="{{ log_url(baby.id, today) }}">Day log</a>
+  </span>
+</div>
+
+{% if babies|length > 1 %}
+<nav class="filters" aria-label="Baby">
+  {% for b in babies %}
+  <a href="baby-milk?id={{ b.id }}&amp;days={{ n }}"{% if b.id == baby.id %} aria-current="page"{% endif %}>{{ b.name }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+<div class="tl-bar-row">
+  <h2 class="mc-title">Milk per day (ml)</h2>
+  <nav class="segmented" aria-label="Days">
+    {% for r in ranges %}
+    <a href="baby-milk?id={{ baby.id }}&amp;days={{ r }}"{% if r == n %} aria-current="page"{% endif %}>{{ r }} days</a>
+    {% endfor %}
+  </nav>
+</div>
+
+{% set measured = days|sum(attribute="ml") %}
+{% if not days|sum(attribute="feeds") %}
+<p class="empty">No milk logged in the last {{ n }} days.</p>
+{% else %}
+<div class="milk-chart">
+  <div class="mc-plot" role="img" aria-label="Bar chart of milk per day; the numbers are in the table below">
+    {% for g in grid %}
+    <span class="mc-grid" style="bottom: {{ (g / top * 100)|round(3) }}%"><span>{{ g }}</span></span>
+    {% endfor %}
+    {% if average %}
+    <span class="mc-average" style="bottom: {{ (average / top * 100)|round(3) }}%" title="Average of the finished days with amounts"><span>avg {{ average }}</span></span>
+    {% endif %}
+    <div class="mc-bars">
+      {% for d in days %}
+      {% set label = d.day.strftime("%a %d %b") ~ ": " ~ d.ml ~ " ml · " ~ d.feeds ~ (" feed" if d.feeds == 1 else " feeds") ~ (" (" ~ d.unmeasured ~ " without ml)" if d.unmeasured else "") ~ (" · so far today" if d.day == today else "") %}
+      <a class="mc-col{% if d.day == today %} today{% endif %}" href="{{ log_url(baby.id, d.day) }}" title="{{ label }}">
+        <span class="mc-bar" style="height: {{ (d.ml / top * 100)|round(3) }}%"></span>
+        <span class="sr-only">{{ label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="mc-days" aria-hidden="true">
+    {% for d in days %}
+    <span>{% if n <= 7 %}{{ d.day.strftime("%a") }}{% elif n <= 14 or loop.index0 % 3 == (n - 1) % 3 %}{{ d.day.day }}{% endif %}</span>
+    {% endfor %}
+  </div>
+</div>
+{% if not measured %}
+<p class="hint">No amounts were entered, so the bars are empty. Add ml to a feed to see it here.</p>
+{% endif %}
+
+<table class="mc-table">
+  <thead><tr><th scope="col">Day</th><th scope="col">Feeds</th><th scope="col">ml</th></tr></thead>
+  <tbody>
+    {% for d in days|reverse %}
+    <tr{% if d.day == today %} class="today"{% endif %}>
+      <th scope="row"><a href="{{ log_url(baby.id, d.day) }}">{{ "Today" if d.day == today else d.day.strftime("%a %d %b") }}</a></th>
+      <td>{{ d.feeds }}{% if d.unmeasured %} <span class="meta">({{ d.unmeasured }} without ml)</span>{% endif %}</td>
+      <td>{{ d.ml if d.ml else "–" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}
