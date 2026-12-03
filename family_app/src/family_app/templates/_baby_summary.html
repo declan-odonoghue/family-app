@@ -1,0 +1,14 @@
+{# The totals chips at the top of the day log and the 24-hour page. Milk, food
+   and sleep always show; diapers, temperature and vomiting only when logged. #}
+{% from "_baby_icons.html" import icon %}
+{% macro summary(t, fmt_duration, label) %}
+<ul class="baby-summary" aria-label="{{ label }}">
+  <li class="baby-milk" title="Milk">{{ icon("milk") }}<span class="sr-only">Milk</span> {{ t.milk_feeds }}×{% if t.milk_ml %} · {{ t.milk_ml }} ml{% endif %}</li>
+  <li class="baby-food" title="Food">{{ icon("food") }}<span class="sr-only">Food</span> {{ t.food_count }}×{% if t.food_grams %} · {{ t.food_grams }} g{% endif %}</li>
+  <li class="baby-sleep" title="Sleep">{{ icon("sleep") }}<span class="sr-only">Sleep</span> {{ fmt_duration(t.sleep_total) }}</li>
+  {% if t.diapers %}<li class="baby-diaper" title="Diapers">{{ icon("diaper") }}<span class="sr-only">Diapers</span> {{ t.diapers }}</li>{% endif %}
+  {% if t.temp_max is not none %}<li class="baby-temp" title="Highest temperature">{{ icon("temp") }}<span class="sr-only">Temperature</span> max {{ "%.1f"|format(t.temp_max) }} °C</li>{% endif %}
+  {% if t.vomits %}<li class="baby-vomit" title="Vomiting">{{ icon("vomit") }}<span class="sr-only">Vomit</span> {{ t.vomits }}×</li>{% endif %}
+  {{ caller() if caller else "" }}
+</ul>
+{% endmacro %}

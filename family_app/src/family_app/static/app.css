@@ -134,7 +134,8 @@ a.tile:hover, a.tile:focus-visible { background: color-mix(in srgb, var(--tile) 
 
 /* Baby log: kept compact so the day's entries are on screen on a phone. */
 .button.small { padding: .2rem .65rem; font-size: .9rem; }
-.baby-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.baby-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .75rem; }
+.baby-head .button { white-space: nowrap; }
 .baby-head h1 { font-size: 1.35rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .baby-head .age { font-size: .85rem; font-weight: 400; opacity: .7; }
 .day-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -158,7 +159,7 @@ a.tile:hover, a.tile:focus-visible { background: color-mix(in srgb, var(--tile) 
 /* Entry form: row 1 = kind icons + time, row 2 = details + button. */
 .entry-form { margin-bottom: .6rem; }
 .baby-kinds { display: grid; gap: .4rem; margin: 0; padding: .5rem; }
-.kind-row { display: flex; align-items: center; gap: .3rem; }
+.kind-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
 .kind-pick { display: grid; place-items: center; flex: 1 1 0; max-width: 3.2rem; height: 2.5rem;
              border: 1px solid var(--line); border-radius: .5rem; cursor: pointer; color: var(--kind); }
 .kind-pick .icon { width: 1.6rem; height: 1.6rem; }
@@ -173,6 +174,7 @@ a.tile:hover, a.tile:focus-visible { background: color-mix(in srgb, var(--tile) 
 .baby-kinds .grow { flex: 1 1 6rem; }
 .baby-kinds .grow input { width: 100%; min-width: 0; }
 .baby-kinds .amount input { width: 4.2rem; }
+.baby-kinds .when-temp .amount { display: flex; align-items: center; gap: .4rem; }
 .baby-kinds .when-sleep label { display: flex; align-items: center; gap: .4rem; }
 .baby-kinds input, .baby-kinds select { padding: .35rem .4rem; }
 .pills { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -186,7 +188,9 @@ a.tile:hover, a.tile:focus-visible { background: color-mix(in srgb, var(--tile) 
   .baby-kinds:has([name=kind][value=food]:checked) .when-food,
   .baby-kinds:has([name=kind][value=diaper]:checked) .when-diaper,
   .baby-kinds:has([name=kind][value=sleep]:checked) .when-sleep,
-  .baby-kinds:has([name=kind][value=wake]:checked) .when-wake { display: flex; }
+  .baby-kinds:has([name=kind][value=wake]:checked) .when-wake,
+  .baby-kinds:has([name=kind][value=temp]:checked) .when-temp,
+  .baby-kinds:has([name=kind][value=vomit]:checked) .when-vomit { display: flex; }
 }
 .pill:has(input:focus-visible), .kind-pick:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -212,6 +216,8 @@ button.small { padding: .2rem .65rem; font-size: .9rem; }
 .baby-food { --kind: #c05621; }
 .baby-sleep, .baby-wake { --kind: #6b46c1; }
 .baby-diaper { --kind: #2f855a; }
+.baby-temp { --kind: #c53030; }
+.baby-vomit { --kind: #b83280; }
 
 /* To-do tiles: one compact row each; tap the title for details. The tile is
    tinted by owner (owner-1/2 = order of sign-up, owner-0 = either of us). */
@@ -273,3 +279,85 @@ a.cat-tile:hover, a.cat-tile:focus-visible { background: color-mix(in srgb, var(
 .recipe-form .pick legend { font-size: .9rem; padding: 0 .3rem; }
 .recipe-form .row { align-items: center; }
 .recipe-form input[name=cuisine] { width: 10rem; }
+
+/* Baby timeline: the 24 hours up to now, one lane per kind. Positions come
+   from inline left/width in % of the window. */
+.tl-range { margin: .4rem 0; font-size: .9rem; opacity: .75; }
+.timeline { display: grid; gap: .25rem; margin: .5rem 0 1rem; padding: .5rem .9rem .3rem .4rem;
+            border: 1px solid var(--line); border-radius: .5rem; }
+.tl-lane { display: grid; grid-template-columns: 1.6rem 1fr; align-items: center; gap: .4rem; }
+.tl-label { display: grid; color: var(--kind); }
+.tl-label .icon { width: 1.3rem; height: 1.3rem; }
+.tl-track { position: relative; height: 1.5rem; border-radius: .3rem;
+            background: color-mix(in srgb, var(--kind, currentColor) 7%, transparent); }
+.tl-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.tl-tick.midnight { border-left: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
+.tl-bar { position: absolute; top: .2rem; bottom: .2rem; min-width: 3px; border-radius: .25rem;
+          background: color-mix(in srgb, var(--kind) 75%, transparent); }
+.tl-bar.ongoing { border-right: 3px dotted var(--kind); border-radius: .25rem 0 0 .25rem; }
+.tl-dot { position: absolute; top: 50%; width: .7rem; height: .7rem; border-radius: 50%; translate: -50% -50%;
+          background: var(--kind); box-shadow: 0 0 0 2px Canvas; }
+.tl-axis .tl-track { height: 1.1rem; background: none; }
+.tl-tick-label { position: absolute; top: 0; translate: -50% 0; font-size: .75rem; opacity: .7; }
+.tl-tick-label.midnight, .tl-tick-label.now { font-weight: 600; opacity: 1; }
+.tl-tick-label.now { translate: -100% 0; }
+.entries a.event-time { text-decoration: none; }
+
+/* View switches (Chart | Timeline, 7 | 14 | 30 days). */
+.tl-bar-row { margin-bottom: .4rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.segmented { display: inline-flex; border: 1px solid var(--accent); border-radius: .4rem; overflow: hidden; }
+.segmented a { padding: .15rem .65rem; font-size: .9rem; text-decoration: none; }
+.segmented a + a { border-left: 1px solid var(--accent); }
+.segmented a[aria-current] { background: var(--accent); color: white; }
+
+/* Vertical timeline: now at the top, 24 hours down. Tops are inline rem values
+   from baby.vertical(); hour labels | axis with sleep bars | entry labels. */
+.vt { position: relative; margin: .5rem 0 1rem; }
+.vt-hour { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.vt-hour.minor { left: 3.4rem; border-top-style: dotted; }
+.vt-hour.midnight { border-top: 1px dashed color-mix(in srgb, currentColor 45%, transparent); }
+.vt-hour > span { position: absolute; top: -.6rem; left: 0; padding-right: .3rem; font-size: .75rem;
+                  line-height: 1.2; opacity: .75; background: Canvas; }
+.vt-hour.now > span, .vt-hour.midnight > span { font-weight: 600; opacity: 1; }
+.vt-hour.now { border-top: 2px solid var(--accent); }
+.vt-hour.now > span { top: -.05rem; color: var(--accent); }
+.vt-axis { position: absolute; top: 0; bottom: 0; left: 4.05rem; border-left: 2px solid var(--line); }
+.vt-sleep { position: absolute; left: 3.75rem; width: .65rem; min-height: 3px; border-radius: .3rem;
+            background: color-mix(in srgb, var(--kind) 75%, transparent); }
+.vt-sleep.ongoing { border-top: 3px dotted var(--kind); border-radius: 0 0 .3rem .3rem; }
+.vt-items { list-style: none; margin: 0; padding: 0; }
+.vt-dot { position: absolute; left: 4.1rem; width: .6rem; height: .6rem; border-radius: 50%; translate: -50% -50%;
+          background: var(--kind); box-shadow: 0 0 0 2px Canvas; }
+.vt-item { position: absolute; left: 4.9rem; right: 0; height: 1.85rem; display: flex; align-items: center; gap: .45rem;
+           padding: 0 .5rem; border-radius: .45rem; text-decoration: none; color: inherit; white-space: nowrap;
+           overflow: hidden; border-left: 3px solid var(--kind);
+           background: color-mix(in srgb, var(--kind) 9%, transparent); }
+.vt-item:hover, .vt-item:focus-visible { background: color-mix(in srgb, var(--kind) 18%, transparent); }
+.vt-item .entry-icon .icon { width: 1.2rem; height: 1.2rem; }
+.vt-item .event-time { color: var(--accent); font-size: .9rem; }
+.vt-item .entry-text { overflow: hidden; text-overflow: ellipsis; }
+
+/* Milk per day: CSS bars (heights in % of the axis top), table below. */
+.mc-title { font-size: 1rem; margin: 0; }
+.milk-chart { display: grid; grid-template-columns: 2.6rem 1fr; margin: .75rem 0 .5rem; }
+.mc-plot { grid-column: 2; position: relative; height: 12rem; border-bottom: 1px solid color-mix(in srgb, currentColor 40%, transparent); }
+.mc-grid, .mc-average { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.mc-grid > span { position: absolute; right: calc(100% + .35rem); top: -.55rem; font-size: .75rem; opacity: .7; }
+.mc-average { border-top: 1.5px dashed color-mix(in srgb, currentColor 60%, transparent); z-index: 1; pointer-events: none; }
+.mc-average > span { position: absolute; right: 0; bottom: .1rem; font-size: .75rem; font-weight: 600; padding: 0 .25rem;
+                     background: Canvas; border-radius: .2rem; }
+.mc-bars { position: absolute; inset: 0; display: flex; align-items: stretch; gap: 2px; }
+.mc-col { flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; min-width: 0; border-radius: 4px 4px 0 0; }
+.mc-col:hover, .mc-col:focus-visible { background: color-mix(in srgb, currentColor 6%, transparent); }
+.mc-bar { width: 100%; max-width: 2.2rem; border-radius: 4px 4px 0 0; background: #2b6cb0; }
+.mc-col:hover .mc-bar { background: #2c5282; }
+.mc-col.today .mc-bar { background: color-mix(in srgb, #2b6cb0 45%, transparent); }
+.mc-days { grid-column: 2; display: flex; gap: 2px; }
+.mc-days span { flex: 1 1 0; min-width: 0; text-align: center; font-size: .75rem; opacity: .75; overflow: visible; white-space: nowrap; }
+.mc-table { width: 100%; border-collapse: collapse; margin-top: .75rem; font-size: .95rem; }
+.mc-table th, .mc-table td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--line); }
+.mc-table td:last-child, .mc-table thead th:last-child { text-align: right; }
+.mc-table tbody th { font-weight: 400; }
+.mc-table tbody th a { text-decoration: none; }
+.mc-table .meta { font-size: .85rem; opacity: .7; }
+.mc-table tr.today { font-style: italic; }

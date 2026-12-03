@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% from "_baby_icons.html" import icon %}
+{% from "_baby_summary.html" import summary %}
 {% block title %}{{ baby.name }} · Baby log · Family app{% endblock %}
 {% block messages %}{% endblock %}
 
 {# Short labels for the choice buttons; full names are in baby.MILK / DIAPERS. #}
 {% set milk_short = {"formula": "Formula", "breast": "Breast"} %}
 {% set diaper_short = {"wet": "Wet", "dirty": "Dirty", "both": "Both"} %}
+{% set vomit_short = {"s": "S", "m": "M", "l": "L"} %}
 {# In the add form sleep is started and ended with two buttons. #}
 {% set pick_labels = {"sleep": "Fell asleep", "wake": "Woke up (ends the sleep)"} %}
 
@@ -64,6 +66,16 @@
       <label class="pill"><input type="radio" name="diaper" value="{{ value }}"{% if (e.diaper if e and e.diaper else "wet") == value %} checked{% endif %}> {{ label }}</label>
       {% endfor %}
     </div>
+    <div class="when when-temp">
+      <label class="amount">Temperature
+        <input name="temp" inputmode="decimal" maxlength="5" autocomplete="off" placeholder="°C"
+               value="{{ '%.1f'|format(e.temp) if e and e.temp is not none else '' }}"></label> °C
+    </div>
+    <div class="when when-vomit">
+      {% for value, label in vomit_short.items() %}
+      <label class="pill" title="{{ vomit_types[value] }}"><input type="radio" name="vomit" value="{{ value }}"{% if (e.vomit if e and e.vomit else "s") == value %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
     <button type="submit">{{ "Save" if e else "Add" }}</button>
   </div>
 </fieldset>
@@ -77,7 +89,11 @@
   {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
   <div class="baby-head">
     <h1>{{ baby.name }} <span class="age">{{ age }}</span></h1>
-    <a class="button quiet small" href="babies" hx-boost="false">Babies</a>
+    <span class="inline">
+      <a class="button quiet small" href="baby-timeline?id={{ baby.id }}" hx-boost="false">Last 24 h</a>
+      <a class="button quiet small" href="baby-milk?id={{ baby.id }}" hx-boost="false">Milk</a>
+      <a class="button quiet small" href="babies" hx-boost="false">Babies</a>
+    </span>
   </div>
 
   {% if babies|length > 1 %}
@@ -107,15 +123,11 @@
     </form>
   </div>
 
-  <ul class="baby-summary" aria-label="Day summary">
-    <li class="baby-milk" title="Milk">{{ icon("milk") }}<span class="sr-only">Milk</span> {{ log.milk_feeds }}×{% if log.milk_ml %} · {{ log.milk_ml }} ml{% endif %}</li>
-    <li class="baby-food" title="Food">{{ icon("food") }}<span class="sr-only">Food</span> {{ log.food_count }}×{% if log.food_grams %} · {{ log.food_grams }} g{% endif %}</li>
-    <li class="baby-sleep" title="Sleep">{{ icon("sleep") }}<span class="sr-only">Sleep</span> {{ fmt_duration(log.sleep_total) }}</li>
-    <li class="baby-diaper" title="Diapers">{{ icon("diaper") }}<span class="sr-only">Diapers</span> {{ log.diapers }}</li>
+  {% call summary(log, fmt_duration, "Day summary") %}
     {% if log.asleep_since %}
     <li class="baby-sleep asleep">Asleep since {{ log.asleep_since.strftime("%H:%M") }}{% if log.asleep_since.date() != day %} ({{ log.asleep_since.strftime("%a") }}){% endif %}</li>
     {% endif %}
-  </ul>
+  {% endcall %}
 
   <form method="post" action="baby-log" class="entry-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">

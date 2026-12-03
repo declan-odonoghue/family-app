@@ -31,7 +31,12 @@ def _date(value: object) -> date | None:
 
 def _details(form: FormData) -> dict[str, str]:
     """The kind-specific fields of an entry form."""
-    return {k: str(form.get(k, "")) for k in ("milk", "ml", "food", "grams", "diaper", "until")}
+    keys = ("milk", "ml", "food", "grams", "diaper", "until", "temp", "vomit")
+    return {k: str(form.get(k, "")) for k in keys}
+
+
+VIEW_COOKIE = "family_app_baby_view"
+VIEWS = ("chart", "timeline")  # the 24-hour page: chart + list, or the vertical timeline only
 
 
 def log_url(baby_id: int, day: date) -> str:
@@ -89,9 +94,83 @@ def register(
             entry_kinds=baby.ENTRY_KINDS,
             milk_types=baby.MILK,
             diaper_types=baby.DIAPERS,
+            vomit_types=baby.VOMIT,
             times=baby.time_options(),
             default_time=baby.fmt_minute(baby.round_down(now_.time()) if is_today else 12 * 60),
             food_names=baby.food_names(conn),
+        )
+
+    @app.get("/baby-timeline", response_class=HTMLResponse)
+    async def baby_timeline(request: Request, id: str = "", view: str = "") -> Response:
+        user = current_user(request)
+        if user is None:
+            return login_needed()
+        babies = baby.list_babies(conn)
+        if not babies:
+            return redirect("babies")
+        chosen = next((b for b in babies if str(b.id) == id), babies[0])
+        now_ = now()
+        # The view sticks per device: the page opens the way it was last left.
+        chosen_view = view if view in VIEWS else request.cookies.get(VIEW_COOKIE, "")
+        chosen_view = chosen_view if chosen_view in VIEWS else VIEWS[0]
+        tl = baby.timeline(conn, chosen.id, now_)
+        response = render(
+            request,
+            "baby_timeline.html",
+            user=user,
+            babies=babies,
+            baby=chosen,
+            now=now_,
+            age=baby.age(chosen.birth_date, now_.date()),
+            tl=tl,
+            view=chosen_view,
+            vt=baby.vertical(tl) if chosen_view == "timeline" else None,
+            kinds=baby.ENTRY_KINDS,
+            fmt_duration=baby.fmt_duration,
+            log_url=log_url,
+        )
+        if view in VIEWS:
+            response.set_cookie(
+                VIEW_COOKIE,
+                view,
+                max_age=10 * 365 * 24 * 3600,
+                httponly=True,
+                samesite="lax",
+                secure=app.state.settings.secure_cookies,
+            )
+        return response
+
+    @app.get("/baby-milk", response_class=HTMLResponse)
+    async def baby_milk(request: Request, id: str = "", days: str = "") -> Response:
+        user = current_user(request)
+        if user is None:
+            return login_needed()
+        babies = baby.list_babies(conn)
+        if not babies:
+            return redirect("babies")
+        chosen = next((b for b in babies if str(b.id) == id), babies[0])
+        n = _int(days) if days else None
+        n = n if n in baby.MILK_RANGES else baby.MILK_RANGES[0]
+        today_ = today()
+        per_day = baby.milk_per_day(conn, chosen.id, today_, n)
+        # Today isn't over yet, and a day without amounts says nothing about intake.
+        done = [d for d in per_day if d.day < today_ and d.ml]
+        top, step = baby.nice_top(max((d.ml for d in per_day), default=0))
+        return render(
+            request,
+            "baby_milk.html",
+            user=user,
+            babies=babies,
+            baby=chosen,
+            today=today_,
+            age=baby.age(chosen.birth_date, today_),
+            days=per_day,
+            n=n,
+            ranges=baby.MILK_RANGES,
+            top=top,
+            grid=list(range(step, top + 1, step)),
+            average=round(sum(d.ml for d in done) / len(done)) if done else 0,
+            log_url=log_url,
         )
 
     @app.post("/baby-log", dependencies=[Depends(check_csrf)])

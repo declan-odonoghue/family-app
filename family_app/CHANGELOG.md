@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.0
+
+- Baby log: new "Last 24 h" page, opened from the button next to Babies. It
+  shows the 24 hours up to now, with totals for those 24 hours at the top.
+  - Chart: one lane each for sleep, milk and food (plus diapers, temperature
+    and vomiting, but only when something was logged), sleeps as bars and the
+    rest as dots, hour marks every 3 hours and midnight labelled with the day.
+    Every entry is listed below it, newest first.
+  - Timeline: switch to it for a vertical timeline only, newest at the top,
+    with sleeps as bars along the time line. The page remembers which of the
+    two you used last on each phone.
+  - Tap an entry's time to open that day's log.
+- Log a temperature (°C, for example 37.8 or 37,8) and vomiting (S, M or L)
+  with the two new buttons. The day's highest temperature and the number of
+  vomits show at the top of the day, only when there are any. Diapers there
+  now also only show once one is logged.
+- New "Milk" page: total ml of milk per day as a bar chart for the last 7, 14
+  or 30 days, with the average over the finished days and a table of the
+  numbers. Feeds without an amount are counted but add no ml.
+
 ## 0.8.0
 
 - Recipes opens on a grid of categories: All recipes, Favourites, Quick, Not
